@@ -13,7 +13,7 @@
  * Bump the version to retire old caches on deploy.
  */
 
-const CACHE = 'inv-shell-v9';
+const CACHE = 'inv-shell-v10';
 
 /** The one cross-origin URL worth caching: the Puter SDK bundle. */
 const SDK_URL = 'https://js.puter.com/v2/';
@@ -80,6 +80,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // Requests carry an employee's session. Never serve a previous employee's response.
+  if (url.pathname.startsWith('/api/shared-inventory/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(event));

@@ -11,10 +11,11 @@ function worker({ offline = false } = {}) {
     put: vi.fn(async (key, response) => entries.set(typeof key === 'string' ? key : key.url, response)),
   };
   const fetch = vi.fn(async () => { if (offline) throw new Error('offline'); return new Response('fresh page'); });
-  const sandbox = { URL, Response, setTimeout: () => 0, fetch, caches: { open: async () => cache }, self: { location: new URL('https://inventory.example/sw.js'), addEventListener() {} } };
+  const events = new Map();
+  const sandbox = { URL, Response, setTimeout: () => 0, fetch, caches: { open: async () => cache }, self: { location: new URL('https://inventory.example/sw.js'), addEventListener: (name, handler) => events.set(name, handler) } };
   runInNewContext(source, sandbox);
   const navigate = url => sandbox.networkFirst({ request: { url }, waitUntil() {} });
-  return { navigate, cache, shell, article };
+  return { navigate, cache, shell, article, onFetch: events.get('fetch') };
 }
 describe('offline public page navigation', () => {
   it('returns the saved article rather than the app shell', async () => {
@@ -32,4 +33,13 @@ describe('offline public page navigation', () => {
     expect(w.cache.put.mock.calls[0][0].url).toBe('https://inventory.example/docs/stocktakes/');
     expect(await w.cache.match('./')).toBe(w.shell);
   });
+});
+
+it('keeps employee-scoped inventory and audit responses out of the service worker cache', () => {
+  const w = worker();
+  const respondWith = vi.fn();
+  for (const path of ['/values', '/audit', '/photo?key=inventory/images/item.webp']) {
+    w.onFetch({ request: { url: 'https://inventory.example/api/shared-inventory' + path, method: 'GET' }, respondWith });
+  }
+  expect(respondWith).not.toHaveBeenCalled();
 });

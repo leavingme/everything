@@ -11,12 +11,16 @@
  * work. Callers get null and carry on.
  */
 
+import { sharedInventory, sharedRequest } from './shared-api.js';
+
+const sharedPhoto = (path, options) => sharedRequest('/photo?key=' + encodeURIComponent(path), options);
+
 const DIR = 'inventory/images';
 
 /** The Puter filesystem, or null when it isn't available. */
 const fs = () => (typeof puter !== 'undefined' && puter?.fs ? puter.fs : null);
 
-export const photosSupported = () => !!fs();
+export const photosSupported = () => sharedInventory || !!fs();
 
 /* Product ids normally come from uid(), but a restored backup keeps
    whatever ids the file held — and the id becomes a drive path here.
@@ -69,10 +73,11 @@ export async function downscale(file, { max = 800, quality = 0.82 } = {}) {
 /** Write a product's photo. Returns its path, or null if it couldn't be saved. */
 export async function savePhoto(productId, blob) {
   const drive = fs();
-  if (!drive || !blob) return null;
+  if ((!sharedInventory && !drive) || !blob) return null;
   const path = photoPath(productId);
   try {
-    await drive.write(path, blob, { overwrite: true, createMissingParents: true });
+    if (sharedInventory) await sharedPhoto(path, { method: 'PUT', body: blob, contentType: blob.type });
+    else await drive.write(path, blob, { overwrite: true, createMissingParents: true });
     forget(path);
     return path;
   } catch (err) {
@@ -85,7 +90,7 @@ export async function savePhoto(productId, blob) {
 export async function photoURL(product) {
   const path = product?.imagePath;
   const drive = fs();
-  if (!path || !drive || !ownPath(path)) return null;
+  if (!path || (!drive && !sharedInventory) || !ownPath(path)) return null;
   if (urls.has(path)) return urls.get(path);
   if (inflight.has(path)) return inflight.get(path).promise;
 
@@ -93,7 +98,7 @@ export async function photoURL(product) {
   inflight.set(path, request);
   request.promise = (async () => {
     try {
-      const blob = await drive.read(path);
+      const blob = sharedInventory ? await (await sharedPhoto(path)).blob() : await drive.read(path);
       if (inflight.get(path) !== request) return urls.get(path) || null;
       const url = URL.createObjectURL(blob);
       urls.set(path, url);
@@ -124,10 +129,11 @@ function forget(path) {
 export async function deletePhoto(product) {
   const path = product?.imagePath;
   const drive = fs();
-  if (!path || !drive || !ownPath(path)) return;
+  if (!path || (!drive && !sharedInventory) || !ownPath(path)) return;
   forget(path);
   try {
-    await drive.delete(path);
+    if (sharedInventory) await sharedPhoto(path, { method: 'DELETE' });
+    else await drive.delete(path);
   } catch (err) {
     console.error('Deleting the photo failed', err);
   }

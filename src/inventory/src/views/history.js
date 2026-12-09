@@ -1,4 +1,4 @@
-import { t } from '../i18n/index.js';
+import { language, t } from '../i18n/index.js';
 /**
  * History: the full activity log, filterable by product, kind, and date
  * range, grouped by day, and exportable as CSV. Older entries live in
@@ -7,6 +7,7 @@ import { t } from '../i18n/index.js';
 
 import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { sharedInventory, sharedJson } from '../lib/shared-api.js';
 import { store } from '../lib/store.js';
 import {
   ACTIVITY_KINDS, REMOVAL_REASONS, kindIcon, kindLabel, reasonLabel,
@@ -72,11 +73,11 @@ export function historyView() {
     productSelect.value = v;
   }
 
-  const fromInput = dateInput(t("ui.from"), () => { state.from = fromInput.value; syncRange(); render(); });
-  const toInput = dateInput(t("ui.to"), () => { state.to = toInput.value; syncRange(); render(); });
+  const fromInput = dateInput(t('history.date_from'), () => { state.from = fromInput.value; syncRange(); render(); });
+  const toInput = dateInput(t('history.date_to'), () => { state.to = toInput.value; syncRange(); render(); });
 
   function dateInput(label, onChange) {
-    return el('input.input.date-input', { type: 'date', 'aria-label': `${label} date`, onchange: onChange });
+    return el('input.input.date-input', { type: 'date', 'aria-label': label, onchange: onChange });
   }
 
   /* Each end bounds the other, and neither reaches past today: a range
@@ -183,15 +184,16 @@ export function historyView() {
         el('p.view-sub', {}, t("ui.every_stock_change_in_order"))
       ),
       el('div.view-actions', {},
-        el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' Export')
+        el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' ' + t('ui.export_button'))
       )
     ),
+    sharedInventory ? sharedAudit() : null,
     el('div.toolbar', {},
       el('div.searchbox', { html: icon('search', 16, 2) }, search),
       el('div.select-wrap', { style: { minWidth: '170px' } }, productSelect),
       el('div.date-range', {},
         el('span.date-end', {}, el('span.small.muted', {}, t("ui.from")), fromInput),
-        el('span.date-end', {}, el('span.small.muted', {}, 'to'), toInput)
+        el('span.date-end', {}, el('span.small.muted', {}, t('history.date_separator')), toInput)
       ),
       clearBtn
     ),
@@ -266,7 +268,8 @@ export function historyView() {
     const rows = filterActivity(entries, state);
     const filtered = rows.length !== entries.length;
     countLine.textContent = entries.length
-      ? `${formatQty(rows.length)}${filtered ? ` of ${formatQty(entries.length)}` : ''} ${rows.length === 1 && !filtered ? 'entry' : 'entries'}`
+      ? (filtered ? t('history.filtered_count', { count: formatQty(rows.length), total: formatQty(entries.length) })
+        : t(rows.length === 1 ? 'history.count_one' : 'history.count', { count: formatQty(rows.length) }))
       : '';
     clearBtn.hidden = !(state.query || state.kind || state.productId || state.reason || state.from || state.to);
 
@@ -286,9 +289,9 @@ export function historyView() {
   }
 
   function dayCard(day) {
-    return el('section.day-group', { 'aria-label': dayLabel(day.at) },
+    return el('section.day-group', { 'aria-label': displayDay(day.at) },
       el('header.day-head', {},
-        el('h2.day-title', {}, dayLabel(day.at)),
+        el('h2.day-title', {}, displayDay(day.at)),
         el('span.day-net', {},
           day.in ? el('span.activity-delta.pos', {}, `+${formatQty(day.in)}`) : null,
           day.out ? el('span.activity-delta.neg', {}, `-${formatQty(day.out)}`) : null
@@ -300,7 +303,7 @@ export function historyView() {
 
   function entryRow(a) {
     const live = a.productId && liveIds.has(a.productId);
-    const time = new Date(a.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const time = new Date(a.at).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' });
     const money = (n) => formatMoney(n, store.settings.currency);
     // What a receipt cost, when it was recorded — the number owners go
     // hunting for at reorder time.
@@ -359,4 +362,41 @@ export function historyView() {
   syncRange();
   render();
   return root;
+}
+
+function sharedAudit() {
+  const zh = language === 'zh-CN';
+  const results = el('div', { 'aria-live': 'polite' });
+  const reload = async () => {
+    results.textContent = zh ? '正在读取…' : 'Loading…';
+    try {
+      const entries = await sharedJson('/audit');
+      if (!entries.length) {
+        results.textContent = zh ? '还没有共享库存操作。' : 'There are no shared inventory changes yet.';
+        return;
+      }
+      const actions = zh
+        ? { 'inventory.change': '修改库存数据', 'photo.write': '更新商品图片', 'photo.delete': '删除商品图片' }
+        : { 'inventory.change': 'Updated inventory', 'photo.write': 'Updated product photo', 'photo.delete': 'Removed product photo' };
+      results.replaceChildren(el('ol', {}, ...entries.map((entry) => el('li', {},
+        new Date(entry.recordedAt).toLocaleString(language) + ' · ' + entry.actor + ' · ' + (actions[entry.action] || entry.action)
+      ))));
+    } catch {
+      results.textContent = zh ? '暂时无法读取操作记录。' : 'Could not load the activity log.';
+    }
+  };
+  const panel = el('details', {},
+    el('summary', {}, zh ? '最近的操作人记录' : 'Recent changes by employee'),
+    el('button.btn.btn-ghost', { type: 'button', onclick: reload }, zh ? '刷新记录' : 'Refresh log'),
+    results,
+  );
+  panel.addEventListener('toggle', () => { if (panel.open) reload(); });
+  return panel;
+}
+
+function displayDay(timestamp) {
+  const label = dayLabel(timestamp, Date.now(), language);
+  if (label === 'Today') return t('history.today');
+  if (label === 'Yesterday') return t('history.yesterday');
+  return label;
 }

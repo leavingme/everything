@@ -2,6 +2,7 @@ import { language, languages, saveLanguage, t } from '../i18n/index.js';
 import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
+import { sharedInventory } from '../lib/shared-api.js';
 import { pendingWrites, releaseAccount } from '../lib/cloud.js';
 import { applyTheme } from '../ui/theme.js';
 import { toast } from '../ui/toast.js';
@@ -71,7 +72,7 @@ export async function confirmSignOut() {
   try { await puter.auth.signOut(); } catch {}
   // The mirror and queue hold this account's data; the next person on
   // this browser must not browse it or replay it into their account.
-  await releaseAccount().catch(() => {});
+  if (!sharedInventory) await releaseAccount().catch(() => {});
   location.reload();
 }
 

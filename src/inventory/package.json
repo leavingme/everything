@@ -9,10 +9,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:shared": "VITE_INVENTORY_SHARED=1 INVENTORY_SHARED_FIXTURES=1 vite --host 127.0.0.1 --strictPort",
+    "build:shared": "VITE_INVENTORY_SHARED=1 vite build",
+    "serve:shared": "node server/start.js"
   },
   "dependencies": {
-    "lucide": "^1.28.0"
+    "lucide": "^1.28.0",
+    "mysql2": "^3.26.3"
   },
   "devDependencies": {
     "jsdom": "^26.1.0",

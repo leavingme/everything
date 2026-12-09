@@ -10,6 +10,7 @@ import { setupOfflineBanner } from './ui/offlinebanner.js';
 import { shouldOnboard, openOnboarding } from './ui/onboarding.js';
 import { authView } from './views/auth.js';
 import { downloadFile } from './lib/util.js';
+import { sharedInventory } from './lib/shared-api.js';
 
 const appRoot = document.getElementById('app');
 const landingLifecycle = new AbortController();
@@ -62,13 +63,15 @@ async function boot() {
     /* The offline mirror and write queue belong to whoever used this
        browser last; a different account signing in must not read them
        or have them replayed into its data. Before any KV read. */
-    const user = await puter.auth.getUser().catch(() => null);
-    await adoptAccount(user?.uuid || user?.username);
-    await initSync();
+    if (!sharedInventory) {
+      const user = await puter.auth.getUser().catch(() => null);
+      await adoptAccount(user?.uuid || user?.username);
+      await initSync();
+    }
     await store.init();
   } catch (err) {
     console.error(err);
-    showError(t("ui.couldnt_load_your_inventory"), err.recovery ? err.message : t("ui.something_went_wrong_talking_to_your_puter_cloud_check_your_connection_and"), () => location.reload());
+    showError(t("ui.couldnt_load_your_inventory"), err.recovery || sharedInventory ? err.message : t("ui.something_went_wrong_talking_to_your_puter_cloud_check_your_connection_and"), () => location.reload());
     if (err.recovery) appRoot.firstElementChild.append(el('button.btn', { onclick: () =>
       downloadFile('inventory-recovery.json', JSON.stringify(err.recovery, null, 2), 'application/json'),
     }, t("ui.download_recovery_data")));
@@ -82,10 +85,10 @@ async function boot() {
   store.recordSnapshot().catch(() => {});
   /* First run on an empty dataset → guided start (or sample data). */
   if (shouldOnboard(store)) openOnboarding();
-  setupOfflineBanner();
+  if (!sharedInventory) setupOfflineBanner();
   /* Writes queued during an offline stretch (or a previous session)
      replay as soon as there's a connection to replay them into. */
-  if (navigator.onLine) flushQueue().catch(() => {});
+  if (!sharedInventory && navigator.onLine) flushQueue().catch(() => {});
 }
 
 

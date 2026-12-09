@@ -186,7 +186,7 @@ export function groupByDay(entries) {
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
 /** "Today", "Yesterday", or "Tuesday, August 4, 2026". */
-export function dayLabel(ts, now = Date.now()) {
+export function dayLabel(ts, now = Date.now(), language) {
   const today = dayKey(now);
   const key = dayKey(ts);
   if (key === today) return 'Today';
@@ -198,7 +198,7 @@ export function dayLabel(ts, now = Date.now()) {
   if (key === dayKey(yesterday.getTime())) return 'Yesterday';
   const d = new Date(ts);
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(language, {
     weekday: 'long', month: 'long', day: 'numeric',
     year: sameYear ? undefined : 'numeric',
   });

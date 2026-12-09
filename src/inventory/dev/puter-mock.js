@@ -15,12 +15,19 @@
     reader.readAsDataURL(blob);
   });
 
+  const requestedUser = new URLSearchParams(location.search).get('as');
+  const fixtureUser = ['alice', 'bob', 'guest'].includes(requestedUser) ? requestedUser : null;
+  const mockUser = fixtureUser
+    ? { username: fixtureUser, uuid: 'mock-' + fixtureUser }
+    : { username: 'demo', uuid: 'mock-user' };
+
   window.puter = {
+    authToken: fixtureUser ? 'inventory-demo-' + fixtureUser : undefined,
     env: 'web',
 
     auth: {
       isSignedIn: () => true,
-      getUser: async () => ({ username: 'demo', uuid: 'mock-user' }),
+      getUser: async () => mockUser,
       signIn: async () => true,
       signOut: () => {
         for (const k of Object.keys(localStorage)) {
@@ -59,6 +66,7 @@
           const name = key.slice(LS_PREFIX.length);
           return returnValues ? { key: name, value: JSON.parse(localStorage.getItem(key)) } : name;
         });
+      },
       async get(key) {
         const raw = localStorage.getItem(LS_PREFIX + key);
         if (raw === null) return null;

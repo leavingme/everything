@@ -1,6 +1,7 @@
-import { t } from '../i18n/index.js';
+import { language, t } from '../i18n/index.js';
 import { el, clear } from './dom.js';
 import { icon } from './icons.js';
+import { sharedInventory } from '../lib/shared-api.js';
 import { store } from '../lib/store.js';
 import { onOrderQty, reorderAlerts } from '../lib/reorder.js';
 import { demandRates } from '../lib/demand.js';
@@ -62,8 +63,15 @@ const ROUTES = [
 export function mountShell(appRoot) {
   const sampleBanner = el('div');
   const viewWrap = el('div');
+  const sharedToolbar = sharedInventory ? el('div.main-inner', {},
+    el('div.toolbar', {},
+      el('span.grow', {}, language === 'zh-CN' ? '公司共享库存' : 'Company inventory'),
+      el('button.btn.btn-ghost', { type: 'button', onclick: () => location.reload() },
+        language === 'zh-CN' ? '刷新库存' : 'Refresh inventory'),
+    ),
+  ) : null;
   /* tabindex -1: navigation moves focus here — see renderRoute. */
-  const main = el('main.main', { id: 'main', tabindex: -1 }, sampleBanner, viewWrap);
+  const main = el('main.main', { id: 'main', tabindex: -1 }, sharedToolbar, sampleBanner, viewWrap);
   let currentView = null;
 
   /* Sample-data banner: always visible while exploring, one-tap wipe. */

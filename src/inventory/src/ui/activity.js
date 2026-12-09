@@ -15,7 +15,11 @@ export function displayReason(reason) {
 export function displayActivity(entry) {
   if (language === 'en') return activityLabel(entry);
 
-  const quantity = (value) => `${formatQtyIn(value, entry.unit)} ${unitLabel(entry.unit, value)}`;
+  const quantity = (value) => {
+    const count = formatQtyIn(value, entry.unit);
+    const unit = unitLabel(entry.unit, value);
+    return unit === 'unit' || unit === 'units' ? t('history.count_unit', { count }) : `${count} ${unit}`;
+  };
   const locationName = entry.locationName;
   if (entry.kind === 'move') {
     return t('activity.transfer', {

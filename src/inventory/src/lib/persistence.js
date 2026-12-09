@@ -233,3 +233,5 @@ export class Persistence {
     return run;
   }
 }
+
+export { diff as diffInventoryValue, apply as applyInventoryPatch };

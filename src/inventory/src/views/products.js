@@ -1,8 +1,8 @@
-import { t } from '../i18n/index.js';
+import { language, t } from '../i18n/index.js';
 import { el, clear, CODE_FIELD } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
-import { filterProducts, sortProducts, statusOf, STATUS_LABELS, categoriesOf, SORTS } from '../lib/inventory.js';
+import { filterProducts, sortProducts, statusOf, categoriesOf, SORTS } from '../lib/inventory.js';
 import { groupVariantRows, familyAsProduct, variantLabel } from '../lib/variants.js';
 import { kitMode, buildableQty, limitingComponent, kitUnitCost } from '../lib/kits.js';
 import { formatMoney, debounce, downloadFile, dateStamp } from '../lib/util.js';
@@ -27,6 +27,12 @@ import { productThumb, resetLazyThumbs } from '../ui/photo.js';
 import { productHref } from './product.js';
 import { deletePhoto } from '../lib/photos.js';
 import { toast } from '../ui/toast.js';
+
+const statusLabel = {
+  out: t('ui.out_of_stock'), low: t('ui.low_stock'),
+  ok: t('products.in_stock'), archived: t('ui.archived'),
+};
+const displayLocation = (id) => id ? store.locationName(id) : t('stock.locationUnassigned');
 
 const STATUS_CHIPS = [
   { key: '', label: t("ui.all") },
@@ -284,12 +290,12 @@ export function productsView() {
       el('div.view-actions', {},
         el('button.btn.btn-secondary.scan-btn', { html: icon('barcode', 16, 2), onclick: () => startScanning() }, " " + t("ui.scan")),
         el('button.btn.btn-secondary', { html: icon('fileUp', 16, 2), onclick: () => openImporter() }, " " + t("ui.import")),
-        el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' Export'),
+        el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' ' + t('ui.export_button')),
         el('button.btn.btn-secondary', {
           html: icon('printer', 16, 2),
           title: t("ui.print_the_list_as_filtered"),
           onclick: () => printView(),
-        }, ' Print'),
+        }, ' ' + t('ui.print_button')),
         el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openProductForm() }, " " + t("ui.add_product"))
       )
     ),
@@ -349,7 +355,7 @@ export function productsView() {
       }, " " + t("ui.edit")),
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('fileDown', 15, 2), onclick: () => exportSelected(picked),
-      }, ' Export'),
+      }, ' ' + t('ui.export_button')),
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('barcode', 15, 2),
         onclick: () => openLabelForm(ids),
@@ -595,9 +601,10 @@ export function productsView() {
       : store.products.filter((p) => !p.archived);
     // The noun follows the total, not the number of matches: a shop with
     // one product read "1 of 1 products".
-    const noun = `${state.status === 'archived' ? 'archived product' : 'product'}${pool.length === 1 ? '' : 's'}`;
+    const productLabel = t(state.status === 'archived' ? 'products.archived_noun' : 'products.noun');
+    const noun = productLabel + (language === 'en' && pool.length !== 1 ? 's' : '');
     countLine.textContent = store.products.length
-      ? `${matched.length} of ${pool.length} ${noun}`
+      ? t('products.count', { shown: matched.length, total: pool.length, noun })
       : '';
     clear(listWrap);
 
@@ -674,7 +681,7 @@ export function productsView() {
       headPick.checked = all;
       headPick.indeterminate = !all && shown.some((p) => selected.has(p.id));
       headPick.setAttribute('aria-label',
-        all ? 'Clear selection' : `Select all ${shown.length} product${shown.length === 1 ? '' : 's'} shown`);
+        all ? t('products.clear_selection') : t('products.select_all', { count: shown.length }));
     };
     syncHeadPick();
 
@@ -706,7 +713,7 @@ export function productsView() {
               type: 'checkbox',
               checked: picked,
               dataset: { pick: p.id },
-              'aria-label': `Select ${p.name}`,
+              'aria-label': t('products.select_named', { name: p.name }),
               // Shift-click extends from the last row touched, the way
               // every list of checkboxes is expected to behave.
               onclick: (e) => { if (e.shiftKey) extendSelection(rows, i, e.currentTarget.checked); },
@@ -757,7 +764,7 @@ export function productsView() {
                 : null
             ),
             coverCell(p, demand),
-            el('td', {}, el('span.badge', { className: `badge ${status}` }, STATUS_LABELS[status])),
+            el('td', {}, el('span.badge', { className: `badge ${status}` }, statusLabel[status])),
             el('td.actions-cell', {},
               p.archived
                 ? el('button.icon-btn', {
@@ -768,13 +775,13 @@ export function productsView() {
                 })
                 : el('button.icon-btn', {
                   html: icon('packagePlus', 17),
-                  'aria-label': `Adjust stock of ${p.name}`,
+                  'aria-label': t('products.adjust_named', { name: p.name }),
                   title: t("ui.adjust_stock"),
                   onclick: () => openStockForm(p.id),
                 }),
               el('button.icon-btn', {
                 html: icon('pencil', 16),
-                'aria-label': `Edit ${p.name}`,
+                'aria-label': t('products.edit_named', { name: p.name }),
                 title: t("ui.edit"),
                 onclick: () => openProductForm(p),
               })
@@ -862,7 +869,7 @@ export function productsView() {
       el('td.num', {}, covers.length
         ? el('span', { title: 'The emptiest variant' }, `${formatCover(Math.min(...covers))}d`)
         : el('span.muted', {}, '-')),
-      el('td', {}, el('span.badge', { className: `badge ${totals.status}` }, STATUS_LABELS[totals.status])),
+      el('td', {}, el('span.badge', { className: `badge ${totals.status}` }, statusLabel[totals.status])),
       el('td.actions-cell', {},
         el('button.icon-btn', {
           html: icon('plus', 17, 2.2),
@@ -991,9 +998,9 @@ export function productsView() {
       const home = store.locationById(variants.find((p) => p.locationId)?.locationId)?.name;
       return home || el('span.muted', {}, '-');
     }
-    const first = store.locationName(places[0][0]);
+    const first = displayLocation(places[0][0]);
     if (places.length === 1) return first;
-    const full = places.map(([id, qty]) => `${store.locationName(id)}: ${formatQtyIn(qty, variants[0]?.unit)}`).join('\n');
+    const full = places.map(([id, qty]) => `${displayLocation(id)}: ${formatQtyIn(qty, variants[0]?.unit)}`).join('\n');
     return el('span', { title: full }, first, el('span.muted', {}, ` +${places.length - 1}`));
   }
 
@@ -1001,7 +1008,7 @@ export function productsView() {
   function familyWhere(variants) {
     const places = familyPlaces(variants);
     if (places.length > 1) return `${places.length} locations`;
-    if (places.length === 1) return store.locationName(places[0][0]);
+    if (places.length === 1) return displayLocation(places[0][0]);
     return store.locationById(variants.find((p) => p.locationId)?.locationId)?.name || null;
   }
 
@@ -1019,11 +1026,11 @@ export function productsView() {
       return home ? withBin(home) : (bin ? withBin('') : el('span.muted', {}, '-'));
     }
     const [firstId] = entries[0];
-    const firstName = store.locationName(firstId);
+    const firstName = displayLocation(firstId);
     if (entries.length === 1) return withBin(firstName);
     const full = entries.map(([id, qty]) => {
       const code = binAt(p, id);
-      return `${store.locationName(id)}${code ? ` (${code})` : ''}: ${formatQtyIn(qty, p.unit)}`;
+      return `${displayLocation(id)}${code ? ` (${code})` : ''}: ${formatQtyIn(qty, p.unit)}`;
     }).join('\n');
     return el('span', { title: full },
       firstName,
@@ -1059,7 +1066,7 @@ export function productsView() {
         const spots = stockEntries(p);
         const where = spots.length > 1
           ? `${spots.length} locations`
-          : (spots.length === 1 ? store.locationName(spots[0][0]) : store.locationById(p.locationId)?.name);
+          : (spots.length === 1 ? displayLocation(spots[0][0]) : store.locationById(p.locationId)?.name);
         const picked = selected.has(p.id);
         /* Selection taps update this card in place — flipping the
            checkbox, the highlight, and the bulk bar — the way the
@@ -1078,7 +1085,7 @@ export function productsView() {
           type: 'checkbox',
           checked: picked,
           dataset: { pick: p.id },
-          'aria-label': `Select ${p.name}`,
+          'aria-label': t('products.select_named', { name: p.name }),
           onchange: (e) => syncPicked(e.currentTarget.checked),
         }) : null;
         // Stretched button: the whole card opens the editor, while the
@@ -1087,7 +1094,7 @@ export function productsView() {
           type: 'button',
           'aria-label': selectMode
             ? `${picked ? t("ui.deselect") : t("ui.select")} ${p.name}`
-            : `${p.name}, ${formatQtyIn(onHand, p.unit)} ${unitLabel(p.unit, onHand)} in stock, ${STATUS_LABELS[status]}`,
+            : `${p.name}, ${formatQtyIn(onHand, p.unit)} ${unitLabel(p.unit, onHand)} in stock, ${statusLabel[status]}`,
           onclick: () => {
             if (selectMode) {
               syncPicked(!selected.has(p.id));
@@ -1148,7 +1155,7 @@ export function productsView() {
               formatMoney(unitCostOf(p), store.settings.currency),
             ].filter(Boolean).join(' · ')),
             el('div.card-badges', {},
-              el('span.badge', { className: `badge ${status}` }, STATUS_LABELS[status]),
+              el('span.badge', { className: `badge ${status}` }, statusLabel[status]),
               // Below its threshold or not, this is the shelf that
               // empties before anything ordered today could arrive.
               !p.archived && demand.urgent.has(p.id) && status === 'ok'
@@ -1171,7 +1178,7 @@ export function productsView() {
             : el('button.icon-btn.card-action', {
               type: 'button',
               html: icon('packagePlus', 18),
-              'aria-label': `Adjust stock of ${p.name}`,
+              'aria-label': t('products.adjust_named', { name: p.name }),
               onclick: () => openStockForm(p.id),
             })
         );
@@ -1223,7 +1230,7 @@ export function productsView() {
           `${formatMoney(totals.value, store.settings.currency)} in stock`,
         ].filter(Boolean).join(' · ')),
         el('div.card-badges', {},
-          el('span.badge', { className: `badge ${totals.status}` }, STATUS_LABELS[totals.status]))
+          el('span.badge', { className: `badge ${totals.status}` }, statusLabel[totals.status]))
       ),
       el('div.qty', {},
         el('div.n', {}, formatQtyIn(totals.units, unit)),

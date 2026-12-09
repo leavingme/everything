@@ -9,6 +9,7 @@ import { el, clear, append } from './dom.js';
 import { icon } from './icons.js';
 import { openModal } from './modal.js';
 import { toast } from './toast.js';
+import { sharedInventory } from '../lib/shared-api.js';
 import { store } from '../lib/store.js';
 import { CURRENCIES } from '../lib/currencies.js';
 import { sampleDataset } from '../lib/sample.js';
@@ -36,7 +37,7 @@ export function openOnboarding() {
   const skipBtn = () => el('button.btn.btn-ghost.btn-block', {
     type: 'button', style: { marginTop: '10px' },
     onclick: () => { markDone(); modal.close(); },
-  }, 'Skip for now');
+  }, t('onboarding.skip'));
 
   /* Step 0 — welcome */
   function renderWelcome() {
@@ -47,18 +48,18 @@ export function openOnboarding() {
           src: './icon-192.png', width: 56, height: 56, alt: '',
           style: { borderRadius: '14px', marginBottom: '14px' },
         }),
-        el('h3', { style: { fontSize: '19px' } }, 'Your stock, your cloud'),
-        el('p', {}, 'Track products, quantities, and costs across locations. Stored in your own Puter account, never sold or shared.')
+        el('h3', { style: { fontSize: '19px' } }, sharedInventory ? t('onboarding.company_title') : t('onboarding.personal_title')),
+        el('p', {}, sharedInventory ? t('onboarding.company_description') : t('onboarding.personal_description'))
       ),
       el('button.btn.btn-primary.btn-block', {
         type: 'button', style: { padding: '13px' },
         onclick: renderCurrency,
-      }, 'Set up my inventory'),
-      el('button.btn.btn-ghost.btn-block', {
+      }, sharedInventory ? t('onboarding.setup_company') : t('onboarding.setup_personal')),
+      sharedInventory ? null : el('button.btn.btn-ghost.btn-block', {
         type: 'button', style: { marginTop: '10px', border: '1px dashed var(--hairline-strong)' },
         html: icon('sparkle', 15, 2),
         onclick: useSampleData,
-      }, ' Explore with sample data'),
+      }, t('onboarding.try_sample')),
       skipBtn()
     ]);
   }
@@ -74,12 +75,12 @@ export function openOnboarding() {
       await store.importAll(sampleDataset(store));
     } catch (err) {
       console.error(err);
-      toast('Couldn’t load the sample data. Check your connection', { icon: 'wifiOff' });
+      toast(t('onboarding.sample_failed'), { icon: 'wifiOff' });
       btn.disabled = false;
       return;
     }
     modal.close();
-    toast('Sample data loaded. Wipe it anytime from the banner', { icon: 'sparkle' });
+    toast(t('onboarding.sample_loaded'), { icon: 'sparkle' });
   }
 
   /* Step 1 — currency for cost values */
@@ -87,8 +88,8 @@ export function openOnboarding() {
     clear(body);
     let picked = store.settings.currency;
     append(body, [
-      el('h3.onboard-h', {}, 'What currency do you buy in?'),
-      el('p.onboard-p', {}, 'Purchase costs, prices, and stock value are shown in this currency. You can change it later in Settings.'),
+      el('h3.onboard-h', {}, t('onboarding.choose_currency')),
+      el('p.onboard-p', {}, t('onboarding.currency_description')),
       el('div.field', {},
         el('div.select-wrap', {},
           el('select.select', {
@@ -105,19 +106,19 @@ export function openOnboarding() {
           // Onboarding shouldn't dead-end on a flaky write — carry on,
           // but say the pick didn't stick rather than pretending it did.
           await store.updateSettings({ currency: picked }).catch(() => {
-            toast('Couldn’t save the currency. Set it later in Settings', { icon: 'wifiOff' });
+            toast(t('onboarding.currency_failed'), { icon: 'wifiOff' });
           });
           markDone();
           modal.close();
           location.hash = '#/products';
         },
-      }, 'Start tracking'),
+      }, t('onboarding.start_tracking')),
       el('p.small.muted', { style: { margin: '12px 0 0', textAlign: 'center' } },
-        'Add your first product from the Products tab, or import a CSV you already have.'),
+        t('onboarding.add_or_import')),
       skipBtn()
     ]);
   }
 
   renderWelcome();
-  modal = openModal({ title: 'Welcome', content: body, onClose: markDone });
+  modal = openModal({ title: t('onboarding.welcome'), content: body, onClose: markDone });
 }

@@ -41,6 +41,34 @@ npm run dev
 
 Open `http://localhost:5174/` for the real Puter SDK, or `http://localhost:5174/mock.html` for a local in-memory mock of Puter (no account needed; data persists in localStorage).
 
+## Company inventory development
+
+Run `npm run dev:shared` (Node.js 22.13 or newer). In two tabs, open
+`http://127.0.0.1:5174/mock.html?as=alice` and
+`http://127.0.0.1:5174/mock.html?as=bob`. Both accounts use the same
+temporary inventory. The `guest` fixture is rejected. The fixture server
+only accepts loopback traffic, and its database resets on restart unless
+`INVENTORY_FIXTURE_DB` names a local SQLite file.
+
+Use **Refresh inventory** to fetch another user's latest changes after
+saving any open form. The shared mode requires an online connection.
+In **History**, **Recent changes by employee** shows the server's latest
+100 audit entries. The rest remain recorded in the database.
+
+To run against Puter in a separate development deployment, build with
+`npm run build:shared` and run `npm run serve:shared`. Serve
+`/api/shared-inventory/*` through the same origin as the build. Configure:
+
+- `INVENTORY_SHARED_DB` — private SQLite file on a persistent volume.
+- `INVENTORY_FEISHU_TENANT` — the approved Feishu tenant.
+- `PUTER_WHOAMI_URL` — the trusted Puter API's `/whoami` URL.
+- `PUTER_INVENTORY_APP_UID` — the Puter application UID assigned to the Inventory origin.
+- `PUTER_DATABASE_URL` — a private MySQL connection with read-only grants for the identity columns used in `server/puter-identity.js`.
+
+The shared database starts empty. Import a confirmed inventory backup only after
+choosing the authoritative dataset. JSON backups contain photo paths and do not
+carry the image files. The unflagged build retains the original per-account workflow.
+
 ## Tests
 
 ```sh

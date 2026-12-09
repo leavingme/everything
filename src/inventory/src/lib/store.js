@@ -78,6 +78,8 @@
 import { uid, round2, dateStamp } from './util.js';
 import { kvGet, kvDel, kvSetConfirmed } from './cloud.js';
 import { Persistence } from './persistence.js';
+import { SharedPersistence } from './shared-persistence.js';
+import { sharedInventory } from './shared-api.js';
 import { DEFAULT_LOW_STOCK, mergeImport, importedStock, inventoryStats } from './inventory.js';
 import { upsertSnapshot, sameSnapshot } from './reports.js';
 import { buildBackup, backupCounts, validateBackup } from './backup.js';
@@ -228,7 +230,7 @@ class Store extends EventTarget {
   #archiveCache = new Map();
   /** Flushes queue behind this so they never interleave. */
   #flushChain = Promise.resolve();
-  #persistence = new Persistence();
+  #persistence = sharedInventory ? new SharedPersistence() : new Persistence();
   #stockChangeChain = Promise.resolve();
 
   async init() {
@@ -3016,15 +3018,23 @@ class Store extends EventTarget {
     if (!this.hasData) return null;
     const entry = { id: uid(), at: Date.now(), reason, counts: backupCounts(this) };
     try {
-      await kvSetConfirmed(snapshotKey(entry.id), buildBackup(this, entry.at, await this.loadAllArchives()));
+      const backup = buildBackup(this, entry.at, await this.loadAllArchives());
       const dropped = [entry, ...this.backups].slice(AUTO_SNAPSHOT_MAX);
       const backups = [entry, ...this.backups].slice(0, AUTO_SNAPSHOT_MAX);
-      await kvSetConfirmed(KV.backups, backups);
+      if (sharedInventory) {
+        await this.#persistence.writeMany([[snapshotKey(entry.id), backup], [KV.backups, backups]]);
+      } else {
+        await kvSetConfirmed(snapshotKey(entry.id), backup);
+        await kvSetConfirmed(KV.backups, backups);
+      }
       this.backups = backups;
       // Evicted snapshots are dead weight in the account; deleting them
       // is housekeeping, so a missing kv.del is not an error.
       for (const old of dropped) {
-        try { await kvDel(snapshotKey(old.id)); } catch {}
+        try {
+          if (sharedInventory) await this.#persistence.delete(snapshotKey(old.id));
+          else await kvDel(snapshotKey(old.id));
+        } catch {}
       }
       this.#emit();
       return entry;
@@ -3040,7 +3050,7 @@ class Store extends EventTarget {
 
   /** Read a stored snapshot back; null when it's gone or unreadable. */
   async readSnapshot(id) {
-    const raw = await kvGet(snapshotKey(id)).catch(() => null);
+    const raw = await (sharedInventory ? this.#persistence.read(snapshotKey(id)) : kvGet(snapshotKey(id))).catch(() => null);
     const res = validateBackup(raw);
     return res.ok ? res.data : null;
   }
