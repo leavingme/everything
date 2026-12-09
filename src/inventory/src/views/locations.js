@@ -1,8 +1,9 @@
+import { t } from '../i18n/index.js';
 import { el, clear } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
 import { locationTotals } from '../lib/inventory.js';
-import { UNASSIGNED, UNASSIGNED_LABEL, NO_LOCATION, bucketKey } from '../lib/stock.js';
+import { UNASSIGNED, NO_LOCATION, bucketKey } from '../lib/stock.js';
 import { replenishRows, replenishTotals, rowMoves } from '../lib/replenish.js';
 import { EACH, formatQtyIn, unitLabel } from '../lib/units.js';
 import { formatMoney, formatQty } from '../lib/util.js';
@@ -29,20 +30,20 @@ function renderInto(root, state, render) {
 
   root.append(el('div.view-head', {},
     el('div', {},
-      el('h1.view-title', {}, 'Locations'),
-      el('p.view-sub', {}, 'Where your stock lives, and what each place should hold')
+      el('h1.view-title', {}, t("ui.locations")),
+      el('p.view-sub', {}, t("ui.where_your_stock_lives_and_what_each_place_should_hold"))
     ),
     el('div.view-actions', {},
-      el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openLocationForm() }, ' Add location')
+      el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openLocationForm() }, " " + t("ui.add_location"))
     )
   ));
 
   if (!store.locations.length) {
     root.append(el('div.card', {}, el('div.empty', {},
       el('div.empty-icon', { html: icon('pin', 26) }),
-      el('h3', {}, 'No locations yet'),
+      el('h3', {}, t("ui.no_locations_yet")),
       el('p', {}, 'Create warehouses, rooms, shelves, or bins, then assign products to them.'),
-      el('button.btn.btn-primary', { onclick: () => openLocationForm() }, 'Add location')
+      el('button.btn.btn-primary', { onclick: () => openLocationForm() }, t("ui.add_location"))
     )));
     return;
   }
@@ -80,8 +81,8 @@ function renderInto(root, state, render) {
     })),
     loose.products ? card({
       icon: 'circleAlert',
-      title: UNASSIGNED_LABEL,
-      sub: 'Stock not assigned anywhere yet',
+      title: t('stock.locationUnassigned'),
+      sub: t("ui.stock_not_assigned_anywhere_yet"),
       totals: loose,
       short: shortBy.get(UNASSIGNED) || 0,
       onShort: () => showShort(UNASSIGNED),
@@ -108,7 +109,7 @@ function renderReplenish(root, state, render, allRows) {
   const anyMinimums = allRows.length > 0 || store.products.some((p) => p.min && Object.keys(p.min).length);
   if (!anyMinimums) {
     root.append(
-      el('h2.section-title', { id: 'replenish' }, 'Replenish'),
+      el('h2.section-title', { id: 'replenish' }, t("ui.replenish")),
       el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('move', 26) }),
         el('h3', {}, 'No minimums set yet'),
@@ -129,13 +130,13 @@ function renderReplenish(root, state, render, allRows) {
       render();
     },
   },
-    el('option', { value: '*', selected: state.locationId === null }, 'Everywhere'),
+    el('option', { value: '*', selected: state.locationId === null }, t("ui.everywhere")),
     [...store.locations]
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((l) => el('option', { value: l.id, selected: state.locationId === l.id }, l.name)),
     // NO_LOCATION, not '': the unassigned bucket's real key is the empty
     // string, which is also how "no filter" would read.
-    el('option', { value: NO_LOCATION, selected: state.locationId === UNASSIGNED }, UNASSIGNED_LABEL)
+    el('option', { value: NO_LOCATION, selected: state.locationId === UNASSIGNED }, t('stock.locationUnassigned'))
   );
 
   const movable = rows.filter((r) => r.moves.length);
@@ -147,7 +148,7 @@ function renderReplenish(root, state, render, allRows) {
   }, ` Move ${movable.length ? formatQty(movable.length) : ''} ${movable.length === 1 ? 'line' : 'lines'}`);
 
   root.append(
-    el('h2.section-title', { id: 'replenish' }, 'Replenish',
+    el('h2.section-title', { id: 'replenish' }, t("ui.replenish"),
       rows.length ? el('span.badge.low', {}, String(rows.length)) : null,
       el('div.grow'),
       el('div.select-wrap', {}, filter)
@@ -201,7 +202,7 @@ function replenishRow(row) {
         type: 'button',
         html: icon('move', 15, 2),
         onclick: () => applyMoves([row]),
-      }, ' Move')
+      }, " " + t("stock.transfer"))
       : el('a.btn.btn-secondary', { href: '#/reorder', html: icon('cart', 15, 2) }, ' Buy it'),
     el('button.icon-btn', {
       type: 'button',
@@ -214,7 +215,7 @@ function replenishRow(row) {
       type: 'button',
       html: icon('packagePlus', 16),
       'aria-label': `Adjust stock of ${p.name}`,
-      title: 'Adjust stock',
+      title: t("ui.adjust_stock"),
       onclick: () => openStockForm(p.id),
     })
   );
@@ -233,18 +234,18 @@ async function applyMoves(rows) {
       toast('Nothing left to move. That stock has already gone', { icon: 'info' });
       return;
     }
-    toast(`${token.count} move${token.count === 1 ? '' : 's'} done`, {
+    toast(t(token.count === 1 ? 'stocktransfer.done_one' : 'stocktransfer.done_other', { count: token.count }), {
       icon: 'move',
       action: {
-        label: 'Undo',
+        label: t("ui.undo"),
         onClick: () => store.undoTransfers(token).catch(() => {
-          toast('Couldn’t undo. Check your connection', { icon: 'wifiOff' });
+          toast(t("ui.couldnt_undo_check_your_connection"), { icon: 'wifiOff' });
         }),
       },
     });
   } catch (err) {
     console.error(err);
-    toast('Couldn’t move it. Check your connection', { icon: 'wifiOff' });
+    toast(t("ui.couldnt_move_it_check_your_connection"), { icon: 'wifiOff' });
   }
 }
 

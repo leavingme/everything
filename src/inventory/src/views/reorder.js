@@ -5,14 +5,15 @@
  * order" and can be received in one go when the delivery lands.
  */
 
-import { el, clear, append } from '../ui/dom.js';
+import { language, t } from '../i18n/index.js';
+import { el, clear } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
 import { reorderGroups, onOrderQty, lineRemaining, orderToText, orderRows, packNote } from '../lib/reorder.js';
 import { demandRates, coverLabel, rateLabel } from '../lib/demand.js';
 import { codeFor } from '../lib/sources.js';
 import { STATUS_LABELS } from '../lib/inventory.js';
-import { formatQtyIn, unitLabel, roundQty, isCountUnit } from '../lib/units.js';
+import { formatQtyIn, roundQty, isCountUnit } from '../lib/units.js';
 import { toCSV } from '../lib/csv.js';
 import { formatMoney, downloadFile, dateStamp, timeAgo } from '../lib/util.js';
 import { productHref } from './product.js';
@@ -20,6 +21,7 @@ import { openReceiveForm } from '../ui/receiveform.js';
 import { printSheet, printTable } from '../ui/print.js';
 import { confirmDialog } from '../ui/modal.js';
 import { toast } from '../ui/toast.js';
+import { countedText, orderQty, orderUnit } from '../ui/order-copy.js';
 
 export function reorderView() {
   const root = el('div.main-inner');
@@ -62,8 +64,8 @@ export function reorderView() {
 
     root.append(el('div.view-head', {},
       el('div', {},
-        el('h1.view-title', {}, 'Reorder'),
-        el('p.view-sub', {}, 'What to buy, and who to buy it from')
+        el('h1.view-title', {}, t('ui.reorder')),
+        el('p.view-sub', {}, t('reorder.subtitle'))
       )
     ));
 
@@ -73,35 +75,35 @@ export function reorderView() {
       // that brings them back.
       root.append(el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('check', 26) }),
-        el('h3', {}, dropped.size ? 'All lines set aside' : 'Nothing to reorder'),
+        el('h3', {}, dropped.size ? t('reorder.allSetAside') : t('reorder.nothing')),
         el('p', {}, dropped.size
-          ? 'Every low-stock line here was set aside for now. They return on your next visit, or right away below.'
-          : 'Everything is above its low-stock threshold. This list fills itself from the alerts.')
+          ? t('reorder.allSetAsideHint')
+          : t('reorder.emptyHint'))
       )));
       if (!dropped.size) return;
     }
 
     if (groups.length) {
       const total = groups.reduce((n, g) => n + g.lines.length, 0);
-      root.append(el('h2.section-title', {}, 'Needs ordering', el('span.badge.low', {}, String(total))));
+      root.append(el('h2.section-title', {}, t('reorder.needsOrdering'), el('span.badge.low', {}, String(total))));
       for (const group of groups) root.append(groupCard(group, currency));
       // Say what the order is, since it isn't alphabetical any more.
       const horizon = Math.max(0, Math.round(Number(store.settings.coverageDays) || 0));
       root.append(el('p.small.muted', { style: { margin: '10px 2px' } }, [
-        'Most urgent first: empty shelves, then the least days of cover left.',
-        horizon ? `Quantities aim at ${horizon} days of demand where the log knows the rate.` : null,
+        t('reorder.priority'),
+        horizon ? t('reorder.coverage', { days: horizon }) : null,
       ].filter(Boolean).join(' ')));
     }
 
     if (dropped.size) {
       root.append(el('p.small.muted', { style: { margin: '10px 2px' } },
-        `${dropped.size} line${dropped.size === 1 ? '' : 's'} set aside. `,
-        el('button.link-btn', { type: 'button', onclick: () => { dropped.clear(); render(); } }, 'Bring back')
+        countedText('reorder.setAside', dropped.size),
+        el('button.link-btn', { type: 'button', onclick: () => { dropped.clear(); render(); } }, t('reorder.restore'))
       ));
     }
 
     if (open.length) {
-      root.append(el('h2.section-title', {}, 'On order'));
+      root.append(el('h2.section-title', {}, t('reorder.onOrder')));
       for (const order of open) root.append(orderCard(order));
     }
   }
@@ -109,14 +111,14 @@ export function reorderView() {
   /* --- A supplier's draft order --- */
 
   function groupCard(group, currency) {
-    const name = group.supplierId ? group.name : 'No supplier';
+    const name = group.supplierId ? group.name : t('ui.no_supplier');
     const supplier = group.supplierId ? store.supplierById(group.supplierId) : null;
     const meta = el('div.small.muted');
     const minWarn = el('p.order-min-warning', { hidden: true, html: icon('alert', 14, 2) });
     const minWarnText = el('span');
     minWarn.append(minWarnText);
     const mailLink = supplier?.email
-      ? el('a.btn.btn-secondary', { html: icon('send', 15, 2) }, ' Email')
+      ? el('a.btn.btn-secondary', { html: icon('send', 15, 2) }, ' ' + t('suppliers.email'))
       : null;
 
     /**
@@ -132,9 +134,9 @@ export function reorderView() {
      */
     const unitPrice = (l) => (l.source?.price ?? (Number(l.product.cost) || 0));
     const priced = group.lines.filter((l) => l.source?.price !== null && l.source?.price !== undefined).length;
-    const basis = priced === group.lines.length
-      ? 'at their prices'
-      : (priced ? 'at their prices where known' : 'at cost');
+    const totalLabel = priced === group.lines.length
+      ? 'reorder.pricedTotal'
+      : (priced ? 'reorder.mixedTotal' : 'reorder.costTotal');
 
     /* An edited quantity has to reach the summary, the minimum-order
        check, and the mailto link the moment it's typed: re-rendering the
@@ -142,16 +144,20 @@ export function reorderView() {
     function syncTotals() {
       const total = group.lines.reduce((n, l) => n + qtyFor(l) * unitPrice(l), 0);
       meta.textContent = [
-        `${group.lines.length} line${group.lines.length === 1 ? '' : 's'}`,
-        `about ${formatMoney(total, currency)} ${basis}`,
-        supplier?.leadTimeDays ? `usually arrives in ~${supplier.leadTimeDays} day${supplier.leadTimeDays === 1 ? '' : 's'}` : null,
+        countedText('reorder.orderLines', group.lines.length),
+        t(totalLabel, { amount: formatMoney(total, currency) }),
+        supplier?.leadTimeDays ? countedText('suppliers.leadTime', supplier.leadTimeDays) : null,
         supplier?.email,
       ].filter(Boolean).join(' · ');
       if (mailLink) mailLink.href = mailtoFor(group, name, supplier);
       const min = Number(supplier?.minOrder) || 0;
       minWarn.hidden = !min || total >= min;
       if (!minWarn.hidden) {
-        minWarnText.textContent = ` About ${formatMoney(min - total, currency)} short of the ${formatMoney(min, currency)} minimum ${name} asks for.`;
+        minWarnText.textContent = t('reorder.shortOfMinimum', {
+          shortfall: formatMoney(min - total, currency),
+          minimum: formatMoney(min, currency),
+          name,
+        });
       }
     }
     syncTotals();
@@ -167,12 +173,12 @@ export function reorderView() {
       el('div.order-lines', {}, group.lines.map((line) => lineRow(line, syncTotals))),
       minWarn,
       el('div.order-actions', {},
-        el('button.btn.btn-secondary', { type: 'button', html: icon('copy', 15, 2), onclick: () => copyOrder(group, name) }, ' Copy'),
+        el('button.btn.btn-secondary', { type: 'button', html: icon('copy', 15, 2), onclick: () => copyOrder(group, name) }, ' ' + t('reorder.copy')),
         el('button.btn.btn-secondary', { type: 'button', html: icon('fileDown', 15, 2), onclick: () => downloadOrder(group, name) }, ' CSV'),
-        el('button.btn.btn-secondary', { type: 'button', html: icon('printer', 15, 2), onclick: () => printOrder(group, name) }, ' Print'),
+        el('button.btn.btn-secondary', { type: 'button', html: icon('printer', 15, 2), onclick: () => printOrder(group, name) }, ' ' + t('reports.print')),
         mailLink,
         el('div.grow'),
-        el('button.btn.btn-primary', { type: 'button', html: icon('cart', 15, 2), onclick: () => placeOrder(group, name) }, ' Mark as ordered')
+        el('button.btn.btn-primary', { type: 'button', html: icon('cart', 15, 2), onclick: () => placeOrder(group) }, ' ' + t('reorder.ordered'))
       )
     );
   }
@@ -185,22 +191,22 @@ export function reorderView() {
       step: isCountUnit(p.unit) ? 1 : 'any',
       inputmode: isCountUnit(p.unit) ? 'numeric' : 'decimal',
       value: String(qty),
-      'aria-label': `Order quantity for ${p.name}`,
+      'aria-label': t('reorder.quantityFor', { name: p.name }),
       oninput: () => {
         const n = input.valueAsNumber;
         edits.set(p.id, Number.isFinite(n) && n > 0 ? roundQty(n, p.unit) : 0);
-        note.textContent = packNote(edits.get(p.id), p, line.source);
+        note.textContent = packNote(edits.get(p.id), p, line.source, displayPack);
         onQtyChange();
       },
     });
-    const note = el('span.small.muted', {}, packNote(qty, p, line.source));
+    const note = el('span.small.muted', {}, packNote(qty, p, line.source, displayPack));
 
     /* More than one place to buy it: switch before the sheet is made,
        with what each one charges on the option itself. The app shows the
        cheapest; it never re-sources anything on its own. */
     const sourceSelect = line.sources.length > 1
       ? el('select.select.order-source', {
-        'aria-label': `Buy ${p.name} from`,
+        'aria-label': t('reorder.sourceFor', { name: p.name }),
         onchange: () => {
           sourcePick.set(p.id, sourceSelect.value);
           render();
@@ -210,7 +216,7 @@ export function reorderView() {
         const price = s.price === null ? null : formatMoney(s.price, store.settings.currency);
         const best = line.cheapest && line.cheapest.supplierId === s.supplierId && line.sources.some((x) => x.price !== null && x.supplierId !== s.supplierId);
         return el('option', { value: s.supplierId, selected: s.supplierId === line.source?.supplierId },
-          [supplier?.name || 'No supplier', price, best ? 'cheapest' : null].filter(Boolean).join(' · '));
+          [supplier?.name || t('ui.no_supplier'), price, best ? t('reorder.cheapest') : null].filter(Boolean).join(' · '));
       }))
       : null;
 
@@ -218,27 +224,27 @@ export function reorderView() {
       el('div.grow', {},
         el('a.cell-link', { href: productHref(p.id) }, el('div.cell-main', {}, p.name)),
         el('div.cell-sub', {}, [
-          STATUS_LABELS[line.status],
-          `${formatQtyIn(p.quantity, p.unit)} ${unitLabel(p.unit, p.quantity)} on hand`,
+          STATUS_KEYS[line.status] ? t(STATUS_KEYS[line.status]) : STATUS_LABELS[line.status],
+          t('reports.onHand', { quantity: orderQty(p.quantity, p.unit) }),
           // Why this line is where it is in the list. An empty shelf
           // already says so in its status; what it hasn't said is how
           // much demand is going unmet while it stays empty.
           line.cover > 0
-            ? `${coverLabel(line.cover)} at ${rateLabel(line.perDay, p.unit)}`
-            : (line.perDay ? `selling ${rateLabel(line.perDay, p.unit)}` : null),
-          line.incoming ? `${formatQtyIn(line.incoming, p.unit)} already on order` : null,
+            ? t('reorder.coverHint', { cover: coverLabel(line.cover, coverCopy), rate: rateLabel(line.perDay, p.unit, rateCopy) })
+            : (line.perDay ? t('reorder.salesRate', { rate: rateLabel(line.perDay, p.unit, rateCopy) }) : null),
+          line.incoming ? t('reorder.incoming', { quantity: orderQty(line.incoming, p.unit) }) : null,
           // Their code, where we have one — it's what the order says.
-          line.source?.code ? `their code ${line.source.code}` : p.sku,
+          line.source?.code ? t('reorder.sourceCode', { code: line.source.code }) : p.sku,
         ].filter(Boolean).join(' · ')),
         sourceSelect ? el('div.select-wrap.order-source-wrap', {}, sourceSelect) : null
       ),
       note,
-      el('div.order-qty-wrap', {}, input, el('span.small.muted', {}, unitLabel(p.unit, qty))),
+      el('div.order-qty-wrap', {}, input, el('span.small.muted', {}, orderUnit(p.unit, qty))),
       el('button.icon-btn', {
         type: 'button',
         html: icon('x', 16),
-        'aria-label': `Leave ${p.name} out of this order`,
-        title: 'Not this time',
+        'aria-label': t('reorder.excludeLine', { name: p.name }),
+        title: t('reorder.setAsideAction'),
         onclick: () => { dropped.add(p.id); render(); },
       })
     );
@@ -261,65 +267,65 @@ export function reorderView() {
   }
 
   async function copyOrder(group, name) {
-    const text = orderToText(sheetFor(group, name), { title: 'Order', date: Date.now() });
+    const text = orderToText(sheetFor(group, name), { title: t('reorder.order'), date: Date.now(), locale: language, formatUnit: orderUnit });
     try {
       await navigator.clipboard.writeText(text);
-      toast('Order copied', { icon: 'copy' });
+      toast(t('reorder.copied'), { icon: 'copy' });
     } catch {
       // Clipboard access can be denied; a file always works.
       downloadFile(`order-${dateStamp()}.txt`, text, 'text/plain');
-      toast('Couldn’t copy, so it downloaded instead', { icon: 'fileDown' });
+      toast(t('reorder.copyFallback'), { icon: 'fileDown' });
     }
   }
 
   function downloadOrder(group, name) {
     downloadFile(`order-${slug(name)}-${dateStamp()}.csv`, toCSV(orderRows(sheetFor(group, name))));
-    toast('Order downloaded', { icon: 'fileDown' });
+    toast(t('reorder.downloaded'), { icon: 'fileDown' });
   }
 
   /** A paper order sheet: what to hand the supplier rep. */
   function printOrder(group, name) {
     const sheet = sheetFor(group, name);
     if (!sheet.lines.length) {
-      toast('Nothing to print yet', { icon: 'info' });
+      toast(t('reorder.noPrint'), { icon: 'info' });
       return;
     }
     const supplier = group.supplierId ? store.supplierById(group.supplierId) : null;
-    const date = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    const date = new Date().toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric' });
     printSheet(
       printTable(
-        [{ label: 'Qty', num: true }, { label: 'Unit' }, { label: 'Product' },
-          { label: 'Their code' }, { label: 'Our SKU' }],
-        sheet.lines.map((l) => [formatQtyIn(l.qty, l.unit), unitLabel(l.unit, l.qty), l.name, l.code || '', l.sku || ''])
+        [{ label: t('stock.quantityShort'), num: true }, { label: t('ui.unit') }, { label: t('ui.product') },
+          { label: t('suppliers.supplierCode') }, { label: t('reorder.internalSku') }],
+        sheet.lines.map((l) => [formatQtyIn(l.qty, l.unit), orderUnit(l.unit, l.qty), l.name, l.code || '', l.sku || ''])
       ),
       {
-        title: `Order${sheet.supplierName ? `: ${sheet.supplierName}` : ''}`,
-        subtitle: [date, `${sheet.lines.length} line${sheet.lines.length === 1 ? '' : 's'}`, supplier?.email].filter(Boolean).join(' · '),
-        foot: supplier?.leadTimeDays ? `Usually arrives in ~${supplier.leadTimeDays} day${supplier.leadTimeDays === 1 ? '' : 's'}.` : '',
+        title: sheet.supplierName ? t('reorder.orderTitle', { name: sheet.supplierName }) : t('reorder.order'),
+        subtitle: [date, countedText('reorder.orderLines', sheet.lines.length), supplier?.email].filter(Boolean).join(' · '),
+        foot: supplier?.leadTimeDays ? countedText('suppliers.leadTime', supplier.leadTimeDays) : '',
       }
     );
   }
 
   function mailtoFor(group, name, supplier) {
     const sheet = sheetFor(group, name);
-    const subject = `Order: ${sheet.lines.length} item${sheet.lines.length === 1 ? '' : 's'}`;
-    const body = orderToText(sheet, { title: 'Order', date: Date.now() });
+    const subject = countedText('reorder.emailSubject', sheet.lines.length);
+    const body = orderToText(sheet, { title: t('reorder.order'), date: Date.now(), locale: language, formatUnit: orderUnit });
     return `mailto:${encodeURIComponent(supplier.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 
-  async function placeOrder(group, name) {
+  async function placeOrder(group) {
     const lines = group.lines.map((l) => ({ productId: l.product.id, qty: qtyFor(l) })).filter((l) => l.qty > 0);
     if (!lines.length) {
-      toast('Nothing to order yet', { icon: 'info' });
+      toast(t('reorder.noOrder'), { icon: 'info' });
       return;
     }
     try {
       const order = await store.placeOrder({ supplierId: group.supplierId, lines });
       for (const l of lines) { edits.delete(l.productId); sourcePick.delete(l.productId); }
-      toast(`${order.reference} placed`, { icon: 'cart' });
+      toast(t('reorder.placed', { reference: order.reference }), { icon: 'cart' });
     } catch (err) {
       console.error(err);
-      toast('Couldn’t save the order. Check your connection', { icon: 'wifiOff' });
+      toast(t('reorder.saveFailed'), { icon: 'wifiOff' });
     }
   }
 
@@ -334,7 +340,7 @@ export function reorderView() {
     // placed in the small hours then reads as arriving a day early.
     const eta = new Date(order.orderedAt);
     eta.setDate(eta.getDate() + days);
-    return `expected ~${eta.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    return t('reorder.expected', { date: shortDate.format(eta) });
   }
 
   function orderCard(order) {
@@ -346,12 +352,14 @@ export function reorderView() {
         el('div.grow', {},
           el('h3', {}, `${order.reference}${order.supplierName ? `: ${order.supplierName}` : ''}`),
           el('div.small.muted', {}, [
-            `Placed ${timeAgo(order.orderedAt)}`,
-            `${order.lines.length} line${order.lines.length === 1 ? '' : 's'}`,
+            language === 'en'
+              ? t('reorder.orderedOn', { date: timeAgo(order.orderedAt) })
+              : t('reorder.orderedOnDate', { date: shortDate.format(new Date(order.orderedAt)) }),
+            countedText('reorder.orderLines', order.lines.length),
             expectedNote(order),
           ].filter(Boolean).join(' · '))
         ),
-        partial ? el('span.badge.low', { title: 'Some lines are still due' }, 'Partial') : null
+        partial ? el('span.badge.low', { title: t('reorder.openLines') }, t('reorder.partial')) : null
       ),
       el('div.order-lines', {}, order.lines.map((l) => {
         const live = store.productById(l.productId);
@@ -362,26 +370,26 @@ export function reorderView() {
             el('div.cell-main', {}, l.name),
             el('div.cell-sub', {}, [
               live
-                ? `${formatQtyIn(live.quantity, live.unit)} ${unitLabel(live.unit, live.quantity)} on hand`
-                : 'No longer in the products list',
-              got ? `${formatQtyIn(got, l.unit)} of ${formatQtyIn(l.qty, l.unit)} received` : null,
+                ? t('reports.onHand', { quantity: orderQty(live.quantity, live.unit) })
+                : t('ui.no_longer_in_the_products_list'),
+              got ? t('reorder.progress', { received: formatQtyIn(got, l.unit), ordered: formatQtyIn(l.qty, l.unit) }) : null,
             ].filter(Boolean).join(' · '))
           ),
           remaining > 0
-            ? el('strong', {}, `${formatQtyIn(remaining, l.unit)} ${unitLabel(l.unit, remaining)}${got ? ' due' : ''}`)
-            : el('span.badge.ok', {}, 'Received')
+            ? el('strong', {}, got ? t('reorder.remaining', { quantity: orderQty(remaining, l.unit) }) : orderQty(remaining, l.unit))
+            : el('span.badge.ok', {}, t('reorder.received'))
         );
       })),
       el('div.order-actions', {},
         // Cancelling implies nothing came; once something has, the honest
         // way out of a dead order is closing it short.
         touched
-          ? el('button.btn.btn-ghost', { type: 'button', onclick: () => closeShort(order) }, 'Close short')
-          : el('button.btn.btn-ghost', { type: 'button', onclick: () => cancel(order) }, 'Cancel order'),
+          ? el('button.btn.btn-ghost', { type: 'button', onclick: () => closeShort(order) }, t('reorder.closeShort'))
+          : el('button.btn.btn-ghost', { type: 'button', onclick: () => cancel(order) }, t('reorder.cancel')),
         el('div.grow'),
         el('button.btn.btn-primary', {
           type: 'button', html: icon('packagePlus', 15, 2), onclick: () => openReceiveForm(order.id),
-        }, ' Receive…')
+        }, ' ' + t('reorder.receive'))
       )
     );
   }
@@ -389,36 +397,36 @@ export function reorderView() {
   async function closeShort(order) {
     const short = order.lines.filter((l) => lineRemaining(l) > 0).length;
     const ok = await confirmDialog({
-      title: 'Close this order short?',
-      message: `${order.reference} is marked finished with ${short} line${short === 1 ? '' : 's'} undelivered. What arrived stays received; the rest is recorded as never coming and goes back to the reorder list.`,
-      confirmLabel: 'Close short',
+      title: t('reorder.closeShortQuestion'),
+      message: countedText('reorder.closeShortMessage', short, { reference: order.reference }),
+      confirmLabel: t('reorder.closeShort'),
       danger: false,
     });
     if (!ok) return;
     try {
       await store.closeOrderShort(order.id);
-      toast(`${order.reference} closed short`, { icon: 'cart' });
+      toast(t('reorder.closedShort', { reference: order.reference }), { icon: 'cart' });
     } catch (err) {
       console.error(err);
-      toast('Couldn’t close. Check your connection', { icon: 'wifiOff' });
+      toast(t('reorder.closeFailed'), { icon: 'wifiOff' });
     }
   }
 
   async function cancel(order) {
     const ok = await confirmDialog({
-      title: 'Cancel this order?',
-      message: `${order.reference} is kept on record as cancelled, and its products go back to the reorder list. No stock changes.`,
-      confirmLabel: 'Cancel order',
+      title: t('reorder.cancelQuestion'),
+      message: t('reorder.cancelMessage', { reference: order.reference }),
+      confirmLabel: t('reorder.cancel'),
       // "Cancel" here would be the other answer to the question.
-      cancelLabel: 'Keep order',
+      cancelLabel: t('reorder.keep'),
     });
     if (!ok) return;
     try {
       await store.cancelOrder(order.id);
-      toast('Order cancelled', { icon: 'trash' });
+      toast(t('reorder.cancelled'), { icon: 'trash' });
     } catch (err) {
       console.error(err);
-      toast('Couldn’t cancel. Check your connection', { icon: 'wifiOff' });
+      toast(t('reorder.cancelFailed'), { icon: 'wifiOff' });
     }
   }
 
@@ -427,3 +435,17 @@ export function reorderView() {
 }
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'order';
+
+const shortDate = new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' });
+const STATUS_KEYS = { out: 'ui.out_of_stock', low: 'ui.low_stock', ok: 'reorder.inStock', archived: 'ui.archived' };
+const coverCopy = language === 'zh-CN' ? {
+  empty: t('ui.out_of_stock'),
+  underDay: t('reorder.coverUnderDay'),
+  days: (days) => t('reorder.coverDays', { days }),
+} : undefined;
+const rateCopy = language === 'zh-CN'
+  ? (quantity, unit) => t('reorder.dailyRate', { quantity, unit: orderUnit(unit, quantity) })
+  : undefined;
+const displayPack = language === 'zh-CN'
+  ? (product) => String(product?.packName ?? '').trim() || t('reorder.pack')
+  : undefined;

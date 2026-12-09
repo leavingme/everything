@@ -184,31 +184,31 @@ export function toCSV(rows) {
  * the canonical `header` names, so an export re-imports losslessly.
  */
 export const PRODUCT_COLUMNS = [
-  { key: 'name', header: 'Name', aliases: ['name', 'product', 'productname', 'item', 'itemname', 'title', 'description'] },
-  { key: 'sku', header: 'SKU', aliases: ['sku', 'code', 'itemcode', 'productcode', 'partnumber', 'part', 'ref', 'reference'] },
-  { key: 'barcode', header: 'Barcode', aliases: ['barcode', 'upc', 'ean', 'gtin', 'ean13', 'upca', 'scancode', 'barcodenumber'] },
-  { key: 'category', header: 'Category', aliases: ['category', 'type', 'group', 'department'] },
-  { key: 'quantity', header: 'Quantity', aliases: ['quantity', 'qty', 'stock', 'onhand', 'count', 'units', 'instock', 'stocklevel', 'quantityonhand'] },
+  { key: 'name', header: 'Name', aliases: ['name', 'product', 'productname', 'item', 'itemname', 'title', 'description', '商品名称', '商品名', '品名'] },
+  { key: 'sku', header: 'SKU', aliases: ['sku', 'code', 'itemcode', 'productcode', 'partnumber', 'part', 'ref', 'reference', '商品编码', '货号'] },
+  { key: 'barcode', header: 'Barcode', aliases: ['barcode', 'upc', 'ean', 'gtin', 'ean13', 'upca', 'scancode', 'barcodenumber', '条码', '商品条码'] },
+  { key: 'category', header: 'Category', aliases: ['category', 'type', 'group', 'department', '分类', '商品分类'] },
+  { key: 'quantity', header: 'Quantity', aliases: ['quantity', 'qty', 'stock', 'onhand', 'count', 'units', 'instock', 'stocklevel', 'quantityonhand', '库存数量', '在库数量', '数量', '期初库存'] },
   // 'units' is deliberately not an alias here: a column headed "Units"
   // in an inventory sheet is a quantity far more often than a unit name,
   // and Quantity claims it first anyway.
-  { key: 'unit', header: 'Unit', aliases: ['unit', 'uom', 'unitofmeasure', 'measure', 'measuredin', 'unitname'] },
-  { key: 'packSize', header: 'Pack size', aliases: ['packsize', 'packqty', 'casesize', 'unitsperpack', 'unitspercase', 'packof', 'qtyperpack'] },
-  { key: 'packName', header: 'Pack name', aliases: ['packname', 'packunit', 'packtype', 'caseunit', 'packlabel'] },
+  { key: 'unit', header: 'Unit', aliases: ['unit', 'uom', 'unitofmeasure', 'measure', 'measuredin', 'unitname', '单位', '计量单位'] },
+  { key: 'packSize', header: 'Pack size', aliases: ['packsize', 'packqty', 'casesize', 'unitsperpack', 'unitspercase', 'packof', 'qtyperpack', '每包数量', '每箱数量'] },
+  { key: 'packName', header: 'Pack name', aliases: ['packname', 'packunit', 'packtype', 'caseunit', 'packlabel', '包装单位'] },
   // 'bin' and 'shelf' are no longer aliases for a location: they name
   // where a thing sits *inside* one, which is its own column now.
-  { key: 'location', header: 'Location', aliases: ['location', 'warehouse', 'site', 'store', 'room'] },
-  { key: 'bin', header: 'Bin', aliases: ['bin', 'bincode', 'shelf', 'shelfcode', 'aisle', 'slot', 'position', 'binlocation'] },
+  { key: 'location', header: 'Location', aliases: ['location', 'warehouse', 'site', 'store', 'room', '库存地点', '仓库', '库房'] },
+  { key: 'bin', header: 'Bin', aliases: ['bin', 'bincode', 'shelf', 'shelfcode', 'aisle', 'slot', 'position', 'binlocation', '货位', '货位编码'] },
   { key: 'binByLocation', header: 'Bins by location', aliases: ['binsbylocation', 'binbylocation', 'binsperlocation', 'shelfbylocation', 'binbreakdown'] },
   { key: 'stockByLocation', header: 'Stock by location', aliases: ['stockbylocation', 'locationstock', 'stockperlocation', 'bylocation', 'locationbreakdown'] },
-  { key: 'supplier', header: 'Supplier', aliases: ['supplier', 'vendor', 'manufacturer', 'brand', 'source'] },
+  { key: 'supplier', header: 'Supplier', aliases: ['supplier', 'vendor', 'manufacturer', 'brand', 'source', '供应商', '供货商'] },
   { key: 'supplierLeadTime', header: 'Supplier lead time (days)', aliases: ['supplierleadtimedays', 'supplierleadtime', 'leadtimedays', 'leadtime', 'deliverydays'] },
   { key: 'supplierMinOrder', header: 'Supplier minimum order', aliases: ['supplierminimumorder', 'supplierminorder', 'minimumorder', 'minorder', 'moq', 'orderminimum'] },
-  { key: 'cost', header: 'Purchase cost', aliases: ['purchasecost', 'cost', 'unitcost', 'costprice', 'buyprice', 'purchaseprice', 'costperunit'] },
-  { key: 'price', header: 'Price', aliases: ['price', 'sellprice', 'saleprice', 'retailprice', 'sellingprice', 'unitprice', 'listprice'] },
-  { key: 'lowStock', header: 'Low stock threshold', aliases: ['lowstockthreshold', 'lowstock', 'reorderpoint', 'reorderlevel', 'minstock', 'minimum', 'minqty', 'threshold', 'alertlevel'] },
-  { key: 'reorderQty', header: 'Reorder quantity', aliases: ['reorderquantity', 'reorderqty', 'orderquantity', 'orderqty', 'reorderamount'] },
-  { key: 'notes', header: 'Notes', aliases: ['notes', 'note', 'comment', 'comments', 'remarks', 'memo'] },
+  { key: 'cost', header: 'Purchase cost', aliases: ['purchasecost', 'cost', 'unitcost', 'costprice', 'buyprice', 'purchaseprice', 'costperunit', '采购成本', '单位采购成本', '成本价'] },
+  { key: 'price', header: 'Price', aliases: ['price', 'sellprice', 'saleprice', 'retailprice', 'sellingprice', 'unitprice', 'listprice', '销售价', '售价'] },
+  { key: 'lowStock', header: 'Low stock threshold', aliases: ['lowstockthreshold', 'lowstock', 'reorderpoint', 'reorderlevel', 'minstock', 'minimum', 'minqty', 'threshold', 'alertlevel', '低库存阈值', '最低库存'] },
+  { key: 'reorderQty', header: 'Reorder quantity', aliases: ['reorderquantity', 'reorderqty', 'orderquantity', 'orderqty', 'reorderamount', '补货量', '补货数量'] },
+  { key: 'notes', header: 'Notes', aliases: ['notes', 'note', 'comment', 'comments', 'remarks', 'memo', '备注'] },
   { key: 'archived', header: 'Archived', aliases: ['archived', 'archive', 'inactive', 'discontinued', 'retired'] },
 ];
 
@@ -223,7 +223,7 @@ export function parseBool(raw) {
   return NaN;
 }
 
-const normalizeHeader = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const normalizeHeader = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9\p{Script=Han}]/gu, '');
 
 /* ---------- Stock breakdown column ---------- */
 

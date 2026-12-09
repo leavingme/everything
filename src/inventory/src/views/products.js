@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { el, clear, CODE_FIELD } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
@@ -7,7 +8,7 @@ import { kitMode, buildableQty, limitingComponent, kitUnitCost } from '../lib/ki
 import { formatMoney, debounce, downloadFile, dateStamp } from '../lib/util.js';
 import { formatQtyIn, unitLabel, isCountUnit, packSizeOf, packLabel } from '../lib/units.js';
 import {
-  stockEntries, NO_LOCATION, UNASSIGNED_LABEL, hasMinimums, minAt, shortfallAt, bucketKey,
+  stockEntries, NO_LOCATION, hasMinimums, minAt, shortfallAt, bucketKey,
   binAt,
 } from '../lib/stock.js';
 import { onOrderQty } from '../lib/reorder.js';
@@ -28,24 +29,24 @@ import { deletePhoto } from '../lib/photos.js';
 import { toast } from '../ui/toast.js';
 
 const STATUS_CHIPS = [
-  { key: '', label: 'All' },
-  { key: 'alerts', label: 'Needs attention' },
-  { key: 'low', label: 'Low stock' },
-  { key: 'out', label: 'Out of stock' },
+  { key: '', label: t("ui.all") },
+  { key: 'alerts', label: t("ui.needs_attention") },
+  { key: 'low', label: t("ui.low_stock") },
+  { key: 'out', label: t("ui.out_of_stock") },
   // Only worth offering once the log knows something is emptying faster
   // than it can be restocked — the chip has nothing to show otherwise.
-  { key: 'cover', label: 'Running out soon', when: (ctx) => ctx.demand.urgent.size > 0 },
+  { key: 'cover', label: t("ui.running_out_soon"), when: (ctx) => ctx.demand.urgent.size > 0 },
   // "Below minimum" is a question about one place; with a location
   // filter on it names that place, and without one it means anywhere.
   {
     key: 'belowmin',
-    label: (ctx) => (store.locationById(ctx.locationId) ? 'Below minimum here' : 'Below minimum'),
+    label: (ctx) => (store.locationById(ctx.locationId) ? t("ui.below_minimum_here") : t("ui.below_minimum")),
     when: () => store.products.some((p) => !p.archived && hasMinimums(p)),
   },
   // Only worth offering once a product tracks expiry dates.
-  { key: 'expiring', label: 'Expiring soon', when: () => store.products.some((p) => p.trackExpiry && !p.archived) },
+  { key: 'expiring', label: t("ui.expiring_soon"), when: () => store.products.some((p) => p.trackExpiry && !p.archived) },
   // Only worth offering once something is archived.
-  { key: 'archived', label: 'Archived', when: () => store.products.some((p) => p.archived) },
+  { key: 'archived', label: t("ui.archived"), when: () => store.products.some((p) => p.archived) },
 ];
 
 export function productsView() {
@@ -64,7 +65,7 @@ export function productsView() {
 
   const listWrap = el('div');
   const countLine = el('p.small.muted', { 'aria-live': 'polite', style: { margin: '0 0 10px' } });
-  const bulkBar = el('div.bulk-bar', { hidden: true, role: 'region', 'aria-label': 'Bulk actions' });
+  const bulkBar = el('div.bulk-bar', { hidden: true, role: 'region', 'aria-label': t("ui.bulk_actions") });
 
   /* One layout at a time. The table and the cards show the same rows
      for different pointers, and CSS hides whichever doesn't apply — so
@@ -142,8 +143,8 @@ export function productsView() {
     // SKUs and barcodes are typed and scanned in here as often as names.
     ...CODE_FIELD,
     type: 'search',
-    placeholder: 'Search name, SKU, barcode, bin, or category',
-    'aria-label': 'Search products',
+    placeholder: t("ui.search_name_sku_barcode_bin_or_category"),
+    'aria-label': t("ui.search_products"),
     oninput: debounce(() => { state.query = search.value; renderList(); }, 150),
   });
 
@@ -172,7 +173,7 @@ export function productsView() {
       if (!selectMode) selected.clear();
       renderList();
     },
-  }, 'Select');
+  }, t("ui.select"));
 
   /* What the activity log knows about how fast things leave: a rate per
      product, the days of cover that implies, and which shelves will
@@ -196,7 +197,7 @@ export function productsView() {
     return { rates, days, enough, cover, urgent };
   }
 
-  const chips = el('div.chips', { role: 'group', 'aria-label': 'Stock status filter' });
+  const chips = el('div.chips', { role: 'group', 'aria-label': t("ui.stock_status_filter") });
   function renderChips() {
     clear(chips);
     // What a chip needs to decide whether it applies, and what to call
@@ -225,12 +226,12 @@ export function productsView() {
     }
   }
 
-  const locSelect = filterSelect('Filter by location',
-    () => [...store.locations, { id: NO_LOCATION, name: UNASSIGNED_LABEL }],
+  const locSelect = filterSelect(t("ui.filter_by_location"),
+    () => [...store.locations, { id: NO_LOCATION, name: t('stock.locationUnassigned') }],
     // renderChips too: "Below minimum here" names the place the picker
     // holds, so it has to be rebuilt when that changes.
     (v) => { state.locationId = v; syncUrl(); renderChips(); renderList(); },
-    'All locations');
+    t("ui.all_locations"));
   if (state.locationId) {
     locSelect.value = state.locationId;
     // A shared or stale URL can name a location that no longer exists;
@@ -238,14 +239,14 @@ export function productsView() {
     // filter is on.
     if (locSelect.value !== state.locationId) { state.locationId = ''; syncUrl(); }
   }
-  const supSelect = filterSelect('Filter by supplier', () => store.suppliers, (v) => { state.supplierId = v; syncUrl(); renderList(); }, 'All suppliers');
+  const supSelect = filterSelect(t("ui.filter_by_supplier"), () => store.suppliers, (v) => { state.supplierId = v; syncUrl(); renderList(); }, t("ui.all_suppliers"));
   if (state.supplierId) {
     supSelect.value = state.supplierId;
     if (supSelect.value !== state.supplierId) { state.supplierId = ''; syncUrl(); }
   }
-  const catSelect = filterSelect('Filter by category',
+  const catSelect = filterSelect(t("ui.filter_by_category"),
     () => categoriesOf(store.products).map((c) => ({ id: c, name: c })),
-    (v) => { state.category = v; syncUrl(); renderList(); }, 'All categories');
+    (v) => { state.category = v; syncUrl(); renderList(); }, t("ui.all_categories"));
   if (state.category) {
     catSelect.value = state.category;
     if (catSelect.value !== state.category) { state.category = ''; syncUrl(); }
@@ -277,19 +278,19 @@ export function productsView() {
   root.append(
     el('div.view-head', {},
       el('div', {},
-        el('h1.view-title', {}, 'Products'),
-        el('p.view-sub', {}, 'Everything you stock, in one list')
+        el('h1.view-title', {}, t("nav.products")),
+        el('p.view-sub', {}, t("ui.everything_you_stock_in_one_list"))
       ),
       el('div.view-actions', {},
-        el('button.btn.btn-secondary.scan-btn', { html: icon('barcode', 16, 2), onclick: () => startScanning() }, ' Scan'),
-        el('button.btn.btn-secondary', { html: icon('fileUp', 16, 2), onclick: () => openImporter() }, ' Import'),
+        el('button.btn.btn-secondary.scan-btn', { html: icon('barcode', 16, 2), onclick: () => startScanning() }, " " + t("ui.scan")),
+        el('button.btn.btn-secondary', { html: icon('fileUp', 16, 2), onclick: () => openImporter() }, " " + t("ui.import")),
         el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' Export'),
         el('button.btn.btn-secondary', {
           html: icon('printer', 16, 2),
-          title: 'Print the list as filtered',
+          title: t("ui.print_the_list_as_filtered"),
           onclick: () => printView(),
         }, ' Print'),
-        el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openProductForm() }, ' Add product')
+        el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openProductForm() }, " " + t("ui.add_product"))
       )
     ),
     el('div.toolbar', {},
@@ -345,7 +346,7 @@ export function productsView() {
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('edit', 15, 2),
         onclick: () => openBulkEditForm(ids, { onSaved: () => { selected.clear(); renderList(); } }),
-      }, ' Edit'),
+      }, " " + t("ui.edit")),
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('fileDown', 15, 2), onclick: () => exportSelected(picked),
       }, ' Export'),
@@ -356,12 +357,12 @@ export function productsView() {
       el('button.btn.btn-secondary', {
         type: 'button', html: icon(anyActive ? 'archive' : 'archiveRestore', 15, 2),
         onclick: () => bulkArchive(ids, anyActive),
-      }, anyActive ? ' Archive' : ' Restore'),
+      }, anyActive ? " " + t("ui.archive") : " " + t("ui.restore")),
       el('button.btn.btn-secondary.danger-text', {
         type: 'button', html: icon('trash', 15, 2), onclick: () => bulkDelete(ids),
-      }, ' Delete'),
+      }, " " + t("ui.delete")),
       el('button.icon-btn', {
-        type: 'button', html: icon('x', 18), 'aria-label': 'Clear selection',
+        type: 'button', html: icon('x', 18), 'aria-label': t("ui.clear_selection"),
         onclick: () => { selected.clear(); selectMode = false; renderList(); },
       })
     ));
@@ -389,16 +390,16 @@ export function productsView() {
       toast(`${n} product${n === 1 ? '' : 's'} ${archive ? 'archived' : 'restored'}`, {
         icon: archive ? 'archive' : 'archiveRestore',
         action: {
-          label: 'Undo',
+          label: t("ui.undo"),
           onClick: () => store.bulkSetArchived(changing, !archive).catch(() => {
-            toast('Couldn’t undo. Check your connection', { icon: 'wifiOff' });
+            toast(t("ui.couldnt_undo_check_your_connection"), { icon: 'wifiOff' });
           }),
         },
       });
       renderList();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -422,15 +423,15 @@ export function productsView() {
           }
         },
         action: undoToken && {
-          label: 'Undo',
+          label: t("ui.undo"),
           onClick: () => store.undoDelete(undoToken).catch(() => {
-            toast('Couldn’t restore. Check your connection', { icon: 'wifiOff' });
+            toast(t("ui.couldnt_restore_check_your_connection"), { icon: 'wifiOff' });
           }),
         },
       });
     } catch (err) {
       console.error(err);
-      toast('Couldn’t delete. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_delete_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -446,7 +447,7 @@ export function productsView() {
     toast(`No product with code ${code}`, {
       icon: 'circleAlert',
       action: {
-        label: 'Add it',
+        label: t("ui.add_it"),
         onClick: () => openProductForm(null, { prefill: { barcode: code } }),
       },
     });
@@ -459,8 +460,8 @@ export function productsView() {
    */
   function startScanning() {
     openScanner({
-      title: 'Scan to adjust stock',
-      hint: 'Scan an item to open its stock dialog. The scanner stays open for the next one.',
+      title: t("ui.scan_to_adjust_stock"),
+      hint: t("ui.scan_an_item_to_open_its_stock_dialog_the_scanner_stays_open"),
       continuous: true,
       // Resolving only once the stock dialog closes keeps the camera
       // paused while it's open, so the item on the counter isn't read
@@ -479,7 +480,7 @@ export function productsView() {
 
   function exportCSV() {
     if (!store.products.length) {
-      toast('Nothing to export yet', { icon: 'info' });
+      toast(t("ui.nothing_to_export_yet"), { icon: 'info' });
       return;
     }
     const csv = productsToCSV(sortProducts(store.products, 'name', 1), {
@@ -586,7 +587,7 @@ export function productsView() {
       lastRowsKey = rowsKey;
       lastPicked = -1;
     }
-    selectToggle.textContent = selectMode ? 'Done' : 'Select';
+    selectToggle.textContent = selectMode ? t("ui.done") : t("ui.select");
     selectToggle.setAttribute('aria-pressed', String(selectMode));
     renderBulkBar();
     const pool = state.status === 'archived'
@@ -603,11 +604,11 @@ export function productsView() {
     if (!store.products.length) {
       listWrap.append(el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('package', 26) }),
-        el('h3', {}, 'No products yet'),
-        el('p', {}, 'Add your first product or import a CSV from your current spreadsheet.'),
+        el('h3', {}, t("ui.no_products_yet")),
+        el('p', {}, t("ui.add_your_first_product_or_import_a_csv_from_your_current_spreadsheet")),
         el('div.row', { style: { justifyContent: 'center' } },
-          el('button.btn.btn-secondary', { onclick: () => openImporter() }, 'Import CSV'),
-          el('button.btn.btn-primary', { onclick: () => openProductForm() }, 'Add product')
+          el('button.btn.btn-secondary', { onclick: () => openImporter() }, t("ui.import_csv")),
+          el('button.btn.btn-primary', { onclick: () => openProductForm() }, t("ui.add_product"))
         )
       )));
       return;
@@ -616,10 +617,10 @@ export function productsView() {
       const emptyArchive = state.status === 'archived' && !pool.length;
       listWrap.append(el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon(emptyArchive ? 'archive' : 'search', 26) }),
-        el('h3', {}, emptyArchive ? 'Nothing archived' : 'No matches'),
+        el('h3', {}, emptyArchive ? t("ui.nothing_archived") : t("ui.no_matches")),
         el('p', {}, emptyArchive
-          ? 'Archive a product to retire it without losing its details or history.'
-          : 'Try a different search or clear the filters.')
+          ? t("ui.archive_a_product_to_retire_it_without_losing_its_details_or_history")
+          : t("ui.try_a_different_search_or_clear_the_filters"))
       )));
       return;
     }
@@ -681,17 +682,17 @@ export function productsView() {
       el('table.table', {},
         el('thead', {}, el('tr', {},
           el('th.pick-cell', { scope: 'col' }, headPick),
-          sortHeader('Product', 'name'),
-          el('th', { scope: 'col' }, 'Category'),
-          el('th', { scope: 'col' }, 'Location'),
-          el('th', { scope: 'col' }, 'Supplier'),
-          sortHeader('Cost', 'cost', true),
-          sortHeader('Qty', 'quantity', true),
-          sortHeader('Cover', 'cover', true),
-          el('th', { scope: 'col' }, 'Status'),
+          sortHeader(t("ui.product"), 'name'),
+          el('th', { scope: 'col' }, t("ui.category")),
+          el('th', { scope: 'col' }, t("ui.location")),
+          el('th', { scope: 'col' }, t("ui.supplier")),
+          sortHeader(t("ui.cost"), 'cost', true),
+          sortHeader(t("stock.quantityShort"), 'quantity', true),
+          sortHeader(t("ui.cover"), 'cover', true),
+          el('th', { scope: 'col' }, t("ui.status")),
           // Same class as the cells below it, so the column can be
           // dropped as one — print hides it (see print.css).
-          el('th.actions-cell', { scope: 'col' }, el('span.sr-only', {}, 'Actions'))
+          el('th.actions-cell', { scope: 'col' }, el('span.sr-only', {}, t("ui.actions")))
         )),
         el('tbody', {}, rows.map((row, i) => {
           if (row.kind === 'family') return familyRow(row, i, rows, demand, syncHeadPick);
@@ -762,19 +763,19 @@ export function productsView() {
                 ? el('button.icon-btn', {
                   html: icon('archiveRestore', 17),
                   'aria-label': `Restore ${p.name}`,
-                  title: 'Restore',
+                  title: t("ui.restore"),
                   onclick: () => restore(p),
                 })
                 : el('button.icon-btn', {
                   html: icon('packagePlus', 17),
                   'aria-label': `Adjust stock of ${p.name}`,
-                  title: 'Adjust stock',
+                  title: t("ui.adjust_stock"),
                   onclick: () => openStockForm(p.id),
                 }),
               el('button.icon-btn', {
                 html: icon('pencil', 16),
                 'aria-label': `Edit ${p.name}`,
-                title: 'Edit',
+                title: t("ui.edit"),
                 onclick: () => openProductForm(p),
               })
             )
@@ -1037,7 +1038,7 @@ export function productsView() {
       toast(`"${p.name}" restored`, { icon: 'archiveRestore' });
     } catch (err) {
       console.error(err);
-      toast('Couldn’t restore. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_restore_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -1085,7 +1086,7 @@ export function productsView() {
         const hit = el('button.card-hit', {
           type: 'button',
           'aria-label': selectMode
-            ? `${picked ? 'Deselect' : 'Select'} ${p.name}`
+            ? `${picked ? t("ui.deselect") : t("ui.select")} ${p.name}`
             : `${p.name}, ${formatQtyIn(onHand, p.unit)} ${unitLabel(p.unit, onHand)} in stock, ${STATUS_LABELS[status]}`,
           onclick: () => {
             if (selectMode) {
@@ -1151,7 +1152,7 @@ export function productsView() {
               // Below its threshold or not, this is the shelf that
               // empties before anything ordered today could arrive.
               !p.archived && demand.urgent.has(p.id) && status === 'ok'
-                ? el('span.badge.low', {}, 'Running out')
+                ? el('span.badge.low', {}, t("ui.running_out"))
                 : null
             )
           ),
@@ -1236,7 +1237,7 @@ export function productsView() {
         // the opposite of what pressing it does.
         'aria-expanded': selectMode ? null : String(open),
         'aria-label': selectMode
-          ? `${picked ? 'Deselect' : 'Select'} all ${variants.length} variants of ${family.name}`
+          ? `${picked ? t("ui.deselect") : t("ui.select")} all ${variants.length} variants of ${family.name}`
           : `${open ? 'Collapse' : 'Expand'} ${family.name}, ${variants.length} variants`,
         onclick: () => {
           if (selectMode) {

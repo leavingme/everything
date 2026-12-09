@@ -116,20 +116,20 @@ export function runningOut(product, { perDay = 0, leadTimeDays = 0, safetyDays =
  * "≈1.4 a day" — the rate as the UI says it, at the precision the
  * number deserves. Blank when there's no rate to state.
  */
-export function rateLabel(perDay, unit) {
+export function rateLabel(perDay, unit, formatRate) {
   const rate = Number(perDay) || 0;
   if (rate <= 0) return '';
   const n = rate >= 10 ? Math.round(rate) : Math.round(rate * 10) / 10;
-  return `≈${n} ${isCountUnit(unit) ? (n === 1 ? 'unit' : 'units') : unit} a day`;
+  return formatRate?.(n, unit) ?? `≈${n} ${isCountUnit(unit) ? (n === 1 ? 'unit' : 'units') : unit} a day`;
 }
 
 /** "4 days of cover", "half a day of cover", "out of stock". */
-export function coverLabel(cover) {
+export function coverLabel(cover, copy = {}) {
   if (cover === null || cover === undefined) return '';
-  if (cover <= 0) return 'out of stock';
-  if (cover < 1) return 'under a day of cover';
+  if (cover <= 0) return copy.empty ?? 'out of stock';
+  if (cover < 1) return copy.underDay ?? 'under a day of cover';
   const n = cover >= 10 ? Math.round(cover) : Math.round(cover * 10) / 10;
-  return `${n} day${n === 1 ? '' : 's'} of cover`;
+  return copy.days?.(n) ?? `${n} day${n === 1 ? '' : 's'} of cover`;
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;

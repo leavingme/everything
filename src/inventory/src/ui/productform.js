@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Add/edit product sheet. On create, the quantity field seeds opening
  * stock; on edit, quantity is adjusted via the stock dialog instead so
@@ -53,14 +54,14 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     sku: el('input.input', { ...CODE_FIELD, maxLength: 60, value: seed.sku || '', placeholder: 'e.g. WM-M310' }),
     barcode: el('input.input', {
       ...CODE_FIELD,
-      maxLength: 60, value: seed.barcode || '', placeholder: 'Scan or type',
+      maxLength: 60, value: seed.barcode || '', placeholder: t("ui.scan_or_type"),
       inputmode: 'numeric', autocomplete: 'off',
     }),
     category: el('input.input', { maxLength: 60, value: seed.category || '', placeholder: 'e.g. Peripherals', list: catListId }),
     unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: normalizeUnit(seed.unit), list: unitListId, placeholder: 'each' }),
     quantity: el('input.input', { type: 'number', min: 0, step: 1, inputmode: 'numeric', value: product ? undefined : '0' }),
     cost: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.cost ?? '', placeholder: '0.00' }),
-    price: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.price ?? '', placeholder: 'Optional' }),
+    price: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.price ?? '', placeholder: t("ui.optional") }),
     lowStock: el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
       value: seed.lowStock ?? '', placeholder: `Default (${store.settings.defaultLowStock})`,
@@ -83,7 +84,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     }),
     location: el('select.select', {}),
     supplier: el('select.select', {}),
-    notes: el('textarea.textarea', { maxLength: 500, value: seed.notes || '', placeholder: 'Optional' }),
+    notes: el('textarea.textarea', { maxLength: 500, value: seed.notes || '', placeholder: t("ui.optional") }),
   };
 
   // Datalists so categories and units stay consistent without becoming
@@ -184,8 +185,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       `Sells ${rate}: ${coverLabel(cover)} at that rate.`);
   }
 
-  fillSelect(f.location, store.locations, seed.locationId, 'No location');
-  fillSelect(f.supplier, store.suppliers, seed.supplierId, 'No supplier');
+  fillSelect(f.location, store.locations, seed.locationId, t("ui.no_location"));
+  fillSelect(f.supplier, store.suppliers, seed.supplierId, t("ui.no_supplier"));
   /* The picker above and the source list below say the same thing about
      one supplier; picking here re-points the default source. */
   f.supplier.addEventListener('change', () => {
@@ -434,7 +435,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   function addSourceRow(seedSource = null) {
     const row = { id: `${ns}-src${sourceRows.length}` };
     row.supplier = el('select.select', {
-      'aria-label': 'Supplier',
+      'aria-label': t("ui.supplier"),
       onchange: () => { syncSources(); syncSuggestion(); },
     },
       el('option', { value: '' }, 'Pick a supplier'),
@@ -448,7 +449,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     });
     row.price = el('input.input', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
-      value: seedSource?.price ?? '', placeholder: 'Price',
+      value: seedSource?.price ?? '', placeholder: t("ui.price"),
       'aria-label': 'Price per unit from this supplier',
       oninput: syncSources,
     });
@@ -570,7 +571,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       el('div.source-row-fields.source-legend', { 'aria-hidden': 'true' },
         el('span', {}, 'Their code'),
         el('span', {}, `Price per ${unitLabel(normalizeUnit(seed.unit), 1)}`),
-        el('span', {}, 'Units per pack'),
+        el('span', {}, t("ui.units_per_pack")),
         el('span', {}, 'Lead days')
       ),
       sourceList,
@@ -628,11 +629,11 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       );
     });
     return el('details.disclosure', { open: Object.keys(held).length > 0 || Object.keys(bins).length > 0 },
-      el('summary', {}, 'Shelf codes and minimums'),
+      el('summary', {}, t("ui.shelf_codes_and_minimums")),
       el('div.min-row.min-legend', { 'aria-hidden': 'true' },
-        el('span.grow', {}, 'Location'),
-        el('span', {}, 'Bin code'),
-        el('span', {}, 'Minimum')
+        el('span.grow', {}, t("ui.location")),
+        el('span', {}, t("ui.bin_code")),
+        el('span', {}, t("ui.minimum"))
       ),
       el('div.min-list', {}, rows),
       el('p.hint', {},
@@ -723,7 +724,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       photoCleared = true;
       showPreview(null);
     },
-  }, 'Remove');
+  }, t('photo.remove'));
 
   const photoPick = el('button.btn.btn-secondary', {
     type: 'button',
@@ -760,11 +761,11 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     photoFile
   ) : null;
 
-  const nameErr = el('p.field-error', { id: `${ns}-name-error`, hidden: true }, 'A product name is required.');
+  const nameErr = el('p.field-error', { id: `${ns}-name-error`, hidden: true }, t("ui.a_product_name_is_required"));
   const skuErr = el('p.field-error', { id: `${ns}-sku-error`, hidden: true });
   const barcodeErr = el('p.field-error', { id: `${ns}-barcode-error`, hidden: true });
 
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? 'Save changes' : 'Add product');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? t("ui.save_changes") : t("ui.add_product"));
 
   /* An archived product still owns its SKU, so point at it rather than
      reporting a clash with something the user can't find. */
@@ -780,10 +781,10 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
           // filled-in form reached this error at all, and walking off
           // with it unasked is what leaveFor exists to prevent.
           onclick: () => leaveFor(() => openProductForm(clash, { onSaved })),
-        }, 'Restore it instead'),
+        }, t("ui.restore_it_instead")),
       ]);
     } else {
-      skuErr.textContent = 'This SKU is already used by another product.';
+      skuErr.textContent = t("ui.this_sku_is_already_used_by_another_product");
     }
     skuErr.hidden = false;
   }
@@ -827,7 +828,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
 
   /* Built before the form body so the suggestion line can sit under the
      field it talks about. */
-  const lowStockField = field('Low stock alert at', f.lowStock);
+  const lowStockField = field(t("ui.low_stock_alert_at"), f.lowStock);
   lowStockField.append(lowSuggest);
 
   const form = el('form', {
@@ -905,11 +906,11 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
           // A unit change re-rounds the stock itself (the store owns that,
           // since the per-location buckets are the truth, not the total).
           saved = await store.updateProduct(product.id, data);
-          toast('Product saved');
+          toast(t("ui.product_saved"));
         } else {
           data.quantity = roundQty(numOr(f.quantity.valueAsNumber, 0), unit);
           saved = await store.addProduct(data);
-          toast('Product added');
+          toast(t("ui.product_added"));
         }
         await savePhotoFor(saved);
         modal.close();
@@ -917,29 +918,29 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
       }
     },
   },
     datalist,
     photoField,
-    field('Name', f.name, {
+    field(t("ui.name"), f.name, {
       error: nameErr,
       required: true,
       hint: family ? 'Named by its family and the axis values below; change those to change it.' : null,
     }),
     el('div.field-grid', {},
-      field('SKU', f.sku, { error: skuErr, hint: 'Used to match rows on CSV import' }),
-      field('Category', f.category)
+      field('SKU', f.sku, { error: skuErr, hint: t("ui.used_to_match_rows_on_csv_import") }),
+      field(t("ui.category"), f.category)
     ),
-    field('Barcode', el('div.input-with-action', {}, f.barcode, el('button.icon-btn', {
+    field(t("ui.barcode"), el('div.input-with-action', {}, f.barcode, el('button.icon-btn', {
       type: 'button',
       html: icon('barcode', 18),
-      'aria-label': 'Scan a barcode into this field',
-      title: 'Scan',
+      'aria-label': t("ui.scan_a_barcode_into_this_field"),
+      title: t("ui.scan"),
       onclick: () => openScanner({
-        title: 'Scan the barcode',
-        hint: 'Point the camera at the barcode on the product.',
+        title: t("ui.scan_the_barcode"),
+        hint: t("ui.point_the_camera_at_the_barcode_on_the_product"),
         onCode: (code) => {
           f.barcode.value = code;
           // The same rule the save applies, so a warning that appears
@@ -948,47 +949,47 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
           showCodeClash(clashFor(code));
         },
       }),
-    })), { error: barcodeErr, hint: 'The code on the box. Scanning it finds this product instantly' }),
+    })), { error: barcodeErr, hint: t("ui.the_code_on_the_box_scanning_it_finds_this_product_instantly") }),
     el('div.field-grid', {},
-      field('Unit of measure', f.unit, { hint: 'How you count it: each, kg, L, m…' }),
-      !isEdit && field('Opening stock', f.quantity)
+      field(t("ui.unit_of_measure"), f.unit, { hint: t("ui.how_you_count_it_each_kg_l_m") }),
+      !isEdit && field(t("ui.opening_stock"), f.quantity)
     ),
     el('details.disclosure', { open: !!packSizeOf(seed) },
-      el('summary', {}, 'Pack size'),
+      el('summary', {}, t("ui.pack_size")),
       el('div.field-grid', {},
-        field('Units per pack', f.packSize),
-        field('What a pack is called', f.packName)
+        field(t("ui.units_per_pack"), f.packSize),
+        field(t("ui.what_a_pack_is_called"), f.packName)
       ),
       packHint
     ),
     el('div.field', {},
       el('label.check-row', { htmlFor: `${ns}-expiry` },
         Object.assign(f.trackExpiry, { id: `${ns}-expiry` }),
-        el('span', {}, 'Track expiry dates')
+        el('span', {}, t("ui.track_expiry_dates"))
       ),
-      el('p.hint', { id: `${ns}-expiry-hint` }, 'Receiving asks for a date; removals take the earliest-dated stock first. Existing stock starts with no date.')
+      el('p.hint', { id: `${ns}-expiry-hint` }, t("ui.receiving_asks_for_a_date_removals_take_the_earliest_dated_stock_first"))
     ),
     isEdit && demandNote(),
     el('div.field-grid', {},
       lowStockField,
-      field('Reorder amount', f.reorderQty, { hint: 'When it runs low, order this many' })
+      field(t("ui.reorder_amount"), f.reorderQty, { hint: t("ui.when_it_runs_low_order_this_many") })
     ),
     el('div.field-grid', {},
-      field('Purchase cost per unit', f.cost),
-      field('Selling price', f.price)
+      field(t("ui.purchase_cost_per_unit"), f.cost),
+      field(t("ui.selling_price"), f.price)
     ),
     el('div.field-grid', {},
-      field('Location', el('div.select-wrap', {}, f.location)),
-      field('Supplier', el('div.select-wrap', {}, f.supplier))
+      field(t("ui.location"), el('div.select-wrap', {}, f.location)),
+      field(t("ui.supplier"), el('div.select-wrap', {}, f.supplier))
     ),
     variantField(),
     kitField(),
     sourcesField(),
     minimumsField(),
-    field('Notes', f.notes),
+    field(t("ui.notes"), f.notes),
     isEdit && stockBreakdown(),
     isArchived && el('p.form-banner', { html: icon('archive', 15, 2) },
-      el('span', {}, 'Archived: hidden from the products list, totals, and alerts. Its SKU stays reserved.')),
+      el('span', {}, t("ui.archived_hidden_from_the_products_list_totals_and_alerts_its_sku_stays"))),
     submit,
     isEdit && el('div.form-actions', {},
       el('button.btn.btn-secondary', {
@@ -997,7 +998,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         onclick: () => leaveFor(() => {
           location.hash = `#/history?product=${encodeURIComponent(product.id)}`;
         }),
-      }, ' History'),
+      }, " " + t("nav.history")),
       el('button.btn.btn-secondary', {
         type: 'button',
         html: icon('copy', 16, 2),
@@ -1017,7 +1018,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         type: 'button',
         html: icon(isArchived ? 'archiveRestore' : 'archive', 16, 2),
         onclick: archiveOrRestore,
-      }, isArchived ? ' Restore' : ' Archive')
+      }, isArchived ? " " + t("ui.restore") : " " + t("ui.archive"))
     ),
     /* Hard delete stays behind archiving: reversible first, final only
        for products already retired. */
@@ -1025,7 +1026,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       type: 'button',
       style: { color: 'var(--danger)', marginTop: '8px' },
       onclick: deleteForever,
-    }, 'Delete permanently')
+    }, t("ui.delete_permanently"))
   );
 
   /* A discard prompt from one of the buttons below is up; further
@@ -1066,14 +1067,14 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       if (photoBlob) {
         const path = await savePhoto(saved.id, photoBlob);
         if (path) await store.updateProduct(saved.id, { imagePath: path });
-        else toast('Product saved, but the photo didn’t upload', { icon: 'circleAlert' });
+        else toast(t("ui.product_saved_but_the_photo_didnt_upload"), { icon: 'circleAlert' });
       } else {
         await deletePhoto(saved);
         await store.updateProduct(saved.id, { imagePath: null });
       }
     } catch (err) {
       console.error(err);
-      toast('Product saved, but the photo didn’t upload', { icon: 'circleAlert' });
+      toast(t("ui.product_saved_but_the_photo_didnt_upload"), { icon: 'circleAlert' });
     }
   }
 
@@ -1088,7 +1089,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     // minimum: "8 here, 10 wanted" is the whole point of the number.
     if (entries.length < 2 && !Object.keys(minMap(product)).length) return null;
     return el('div.field', {},
-      el('label', {}, 'Stock by location'),
+      el('label', {}, t("ui.stock_by_location")),
       el('div.stock-split', {},
         entries.map(([locationId, qty]) => {
           const short = shortfallAt(product, locationId);
@@ -1113,7 +1114,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
             el('strong', {}, `0 ${unitLabel(product.unit, 0)}`)
           )),
         el('div.stock-split-total', {},
-          el('span.grow', {}, 'Total on hand'),
+          el('span.grow', {}, t("ui.total_on_hand")),
           el('strong', {}, formatQtyIn(product.quantity, product.unit))
         )
       ),
@@ -1122,28 +1123,28 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         style: { marginTop: '8px' },
         html: icon('move', 16, 2),
         onclick: () => leaveFor(() => openStockForm(product.id, { mode: 'move', onSaved })),
-      }, ' Move stock')
+      }, " " + t("ui.move_stock"))
     );
   }
 
   async function archiveOrRestore() {
     if (!isArchived) {
       const ok = await confirmDialog({
-        title: 'Archive product?',
+        title: t("ui.archive_product_question"),
         message: `"${product.name}" leaves the products list, totals, and alerts, but keeps its details, threshold, SKU, and history. You can restore it anytime.`,
-        confirmLabel: 'Archive',
+        confirmLabel: t("ui.archive"),
         danger: false,
       });
       if (!ok) return;
     }
     try {
       await store.setArchived(product.id, !isArchived);
-      toast(isArchived ? 'Product restored' : 'Product archived', {
+      toast(isArchived ? t("ui.product_restored") : t("ui.product_archived"), {
         icon: isArchived ? 'archiveRestore' : 'archive',
         action: !isArchived && {
-          label: 'Undo',
+          label: t("ui.undo"),
           onClick: () => store.setArchived(product.id, false).catch(() => {
-            toast('Couldn’t restore. Check your connection', { icon: 'wifiOff' });
+            toast(t("ui.couldnt_restore_check_your_connection"), { icon: 'wifiOff' });
           }),
         },
       });
@@ -1151,31 +1152,31 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       onSaved?.();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
   async function deleteForever() {
     const ok = await confirmDialog({
-      title: 'Delete permanently?',
+      title: t("ui.delete_permanently_question"),
       message: `"${product.name}" and its stock count are removed for good. You get a moment to undo it afterwards.`,
     });
     if (!ok) return;
     try {
       const undoToken = await store.deleteProduct(product.id);
-      toast('Product deleted', {
+      toast(t("ui.product_deleted"), {
         icon: 'trash',
         // The picture outlives the product for as long as undo does.
         onExpire: () => deletePhoto(product),
         action: undoToken && {
-          label: 'Undo',
+          label: t("ui.undo"),
           onClick: async () => {
             try {
               await store.undoDelete(undoToken);
-              toast('Product restored', { icon: 'rotateCcw' });
+              toast(t("ui.product_restored"), { icon: 'rotateCcw' });
             } catch (err) {
               console.error(err);
-              toast('Couldn’t restore. Check your connection', { icon: 'wifiOff' });
+              toast(t("ui.couldnt_restore_check_your_connection"), { icon: 'wifiOff' });
             }
           },
         },
@@ -1184,7 +1185,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       onSaved?.();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t delete. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_delete_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -1211,7 +1212,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   const unsaved = () => state() !== opened || !!photoBlob || !!photoPending || photoCleared;
 
   const modal = openModal({
-    title: isEdit ? 'Edit product' : (prefill ? 'Duplicate product' : 'New product'),
+    title: isEdit ? t("ui.edit_product") : (prefill ? t("ui.duplicate_product") : t("ui.new_product")),
     content: form,
     unsaved,
     onClose: () => {

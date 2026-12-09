@@ -262,7 +262,10 @@ class Store extends EventTarget {
     this.takeout = takeout && Array.isArray(takeout.lines) ? takeout : null;
     this.snapshots = Array.isArray(snapshots) ? snapshots : [];
     this.backups = Array.isArray(backups) ? backups : [];
-    this.user = user;
+    const profile = user && typeof puter.auth.getProfile === 'function'
+      ? await puter.auth.getProfile().catch(() => null)
+      : null;
+    this.user = user ? { ...user, displayName: profile?.displayName?.trim() || '' } : null;
     this.#overflow = [];
     this.#archiveCache.clear();
 

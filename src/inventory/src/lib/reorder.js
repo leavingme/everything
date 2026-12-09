@@ -53,7 +53,7 @@ export function suggestedQty(product, defaultLow = DEFAULT_LOW_STOCK, incoming =
  * `source` so the note counts the packs that supplier ships — the same
  * pack size suggestedQty rounded the quantity to.
  */
-export function packNote(qty, product, source = null) {
+export function packNote(qty, product, source = null, formatPack = packLabel) {
   const pack = source ? packSizeFrom(source, product) : packSizeOf(product);
   // qty > 0, not just divisible: a cleared field is 0, and "0 cases"
   // is not a note worth printing next to it.
@@ -62,7 +62,7 @@ export function packNote(qty, product, source = null) {
   // residue for decimal packs (3.6 % 1.2 is 2.2e-16, not 0).
   const packs = Math.round(qty / pack);
   if (!packs || Math.abs(packs * pack - qty) > 1e-9) return '';
-  return `${formatQtyIn(packs, 'each')} ${packLabel(product, packs)}`;
+  return `${formatQtyIn(packs, 'each')} ${formatPack(product, packs)}`;
 }
 
 /**
@@ -227,11 +227,11 @@ const pad = (s, n) => String(s).padStart(n);
  * a supplier's own form. Aligned quantities so it stays readable in a
  * monospaced client.
  */
-export function orderToText(order, { title = 'Order', date = null } = {}) {
+export function orderToText(order, { title = 'Order', date = null, locale, formatUnit = unitLabel } = {}) {
   const lines = asList(order.lines);
   const width = Math.max(...lines.map((l) => formatQtyIn(l.qty, l.unit).length), 1);
   const body = lines.map((l) => {
-    const qty = `${pad(formatQtyIn(l.qty, l.unit), width)} ${unitLabel(l.unit, l.qty)}`;
+    const qty = `${pad(formatQtyIn(l.qty, l.unit), width)} ${formatUnit(l.unit, l.qty)}`;
     // Their code first: our SKU is a number they can't look up, which is
     // what made an order sheet worse than a phone call.
     const ref = l.code ? ` (${l.code})` : (l.sku ? ` (${l.sku})` : '');
@@ -239,7 +239,7 @@ export function orderToText(order, { title = 'Order', date = null } = {}) {
   });
   return [
     `${title}${order.supplierName ? `: ${order.supplierName}` : ''}`,
-    date ? new Date(date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : null,
+    date ? new Date(date).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' }) : null,
     '',
     ...body,
   ].filter((l) => l !== null).join('\n');

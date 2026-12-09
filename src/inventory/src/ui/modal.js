@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 
@@ -38,7 +39,7 @@ export function openModal({ title, content, onClose, wide = false, unsaved = nul
     el('div.sheet-handle'),
     el('div.modal-head', {},
       el('h2.modal-title', {}, title),
-      el('button.icon-btn', { html: icon('x', 20), 'aria-label': 'Close', onclick: () => requestClose() })
+      el('button.icon-btn', { html: icon('x', 20), 'aria-label': t("ui.close"), onclick: () => requestClose() })
     ),
     content
   );
@@ -142,9 +143,9 @@ export function openModal({ title, content, onClose, wide = false, unsaved = nul
  */
 export function confirmDiscard() {
   return confirmDialog({
-    title: 'Discard changes?',
-    message: 'What you have entered here isn’t saved yet and will be lost.',
-    confirmLabel: 'Discard',
+    title: t("ui.discard_changes_question"),
+    message: t("ui.what_you_have_entered_here_isnt_saved_yet_and_will_be_lost"),
+    confirmLabel: t("ui.discard"),
   });
 }
 
@@ -154,7 +155,7 @@ export function confirmDiscard() {
  * questions where "Cancel" would be the other answer to what was asked —
  * cancelling an order being the obvious one.
  */
-export function confirmDialog({ title, message, confirmLabel = 'Delete', cancelLabel = 'Cancel', danger = true }) {
+export function confirmDialog({ title, message, confirmLabel = t("ui.delete"), cancelLabel = t("ui.cancel"), danger = true }) {
   return new Promise((resolve) => {
     const content = el('div', {},
       el('p.confirm-message', {}, message),

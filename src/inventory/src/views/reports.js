@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 /**
  * Reports: what the numbers have been doing, from data the app already
  * keeps — a daily snapshot series, the activity log, and the products
@@ -15,25 +16,21 @@ import {
   shrinkageRows, shrinkageTotals, unspecifiedRemovals,
   salesRows, salesTotals, topEarners, untrackedSales,
 } from '../lib/reports.js';
-import { reasonLabel } from '../lib/activity.js';
-import { stocktakeHistory, countVarianceTotals, countLabel } from '../lib/stocktake.js';
+import { displayReason } from '../ui/activity.js';
+import { stocktakeHistory, countVarianceTotals } from '../lib/stocktake.js';
 import { inventoryStats, activeProducts } from '../lib/inventory.js';
-import { EACH, formatQtyIn, unitLabel } from '../lib/units.js';
+import { EACH, formatQtyIn, isCountUnit, unitLabel } from '../lib/units.js';
 import { formatMoney, formatQty, timeAgo, downloadFile, dateStamp } from '../lib/util.js';
 import { toCSV } from '../lib/csv.js';
 import { printView } from '../ui/print.js';
 import { toast } from '../ui/toast.js';
 import { productHref } from './product.js';
 
-const RANGES = [
-  { days: 7, label: '7 days' },
-  { days: 30, label: '30 days' },
-  { days: 90, label: '90 days' },
-];
+const RANGES = [7, 30, 90];
 
 const MEASURES = [
-  { key: 'value', label: 'Stock value' },
-  { key: 'units', label: 'Units on hand' },
+  { key: 'value', label: t('ui.stock_value') },
+  { key: 'units', label: t('reports.unitsOnHand') },
 ];
 
 export function reportsView() {
@@ -57,21 +54,21 @@ export function reportsView() {
 
     root.append(el('div.view-head', {},
       el('div', {},
-        el('h1.view-title', {}, 'Reports'),
-        el('p.view-sub', {}, 'Where the money is, and what actually moves')
+        el('h1.view-title', {}, t('ui.reports')),
+        el('p.view-sub', {}, t('reports.subtitle'))
       ),
       el('div.view-actions', {},
-        segmented('Time range', RANGES.map((r) => ({ key: r.days, label: r.label })), days, (v) => { days = v; render(); }),
-        el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' Export'),
-        el('button.btn.btn-secondary', { html: icon('printer', 16, 2), onclick: () => printView() }, ' Print')
+        segmented(t('reports.timeRange'), RANGES.map((days) => ({ key: days, label: t('reports.days', { days }) })), days, (v) => { days = v; render(); }),
+        el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' ' + t('reports.export')),
+        el('button.btn.btn-secondary', { html: icon('printer', 16, 2), onclick: () => printView() }, ' ' + t('reports.print'))
       )
     ));
 
     if (!store.products.length) {
       root.append(el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('chart', 26) }),
-        el('h3', {}, 'Nothing to report yet'),
-        el('p', {}, 'Add or import some products; these reports build themselves from your stock and its history.')
+        el('h3', {}, t('reports.empty')),
+        el('p', {}, t('reports.emptyHint'))
       )));
       return;
     }
@@ -81,18 +78,18 @@ export function reportsView() {
     const points = series.map((s) => ({
       label: shortDate(s.date),
       value: measure === 'value' ? s.value : s.units,
-      sub: measure === 'value' ? `${formatQty(s.units)} ${unitLabel(EACH, s.units)}` : money(s.value),
+      sub: measure === 'value' ? quantityAndUnit(s.units) : money(s.value),
     }));
 
     root.append(
-      el('h2.section-title', {}, 'Stock over time',
+      el('h2.section-title', {}, t('reports.stockTrend'),
         el('div.grow'),
-        segmented('Measure', MEASURES.map((m) => ({ key: m.key, label: m.label })), measure, (v) => { measure = v; render(); })
+        segmented(t('reports.measure'), MEASURES.map((m) => ({ key: m.key, label: m.label })), measure, (v) => { measure = v; render(); })
       ),
       el('div.card', {},
         lineChart(points, {
           format: measure === 'value' ? money : formatQty,
-          caption: `${measure === 'value' ? 'Stock value at purchase cost' : 'Units on hand'}, last ${days} days`,
+          caption: t('reports.trendCaption', { measure: measure === 'value' ? t('reports.stockValueAtCost') : t('reports.unitsOnHand'), days }),
         }),
         // Where the inventory stands right now, whether or not there is
         // a line yet. The chart's own empty state already explains the
@@ -100,7 +97,7 @@ export function reportsView() {
         // it a second time, in different words, directly underneath —
         // and today's figure is the one thing a single point can tell you.
         el('p.small.muted', { style: { marginTop: '10px' } },
-          `Today: ${money(stats.value)} across ${formatQty(stats.products)} product${stats.products === 1 ? '' : 's'}.`)
+          countedText('reports.today', stats.products, { amount: money(stats.value) }))
       )
     );
 
@@ -108,32 +105,32 @@ export function reportsView() {
     const movers = topMovers(store.activity, { days, limit: 8 });
     const dead = deadStock(store.products, store.activity, { days: Math.max(days, 30), limit: 8 });
 
-    root.append(el('h2.section-title', {}, 'Movement'), el('div.report-grid', {},
+    root.append(el('h2.section-title', {}, t('ui.movement')), el('div.report-grid', {},
       el('div.card', {},
-        el('h3.report-title', {}, 'Top movers'),
-        el('p.small.muted', {}, `Units out in the last ${days} days, not counting write-offs`),
+        el('h3.report-title', {}, t('reports.topMovers')),
+        el('p.small.muted', {}, t('reports.outWindow', { days })),
         barList(movers.map((m) => ({
           label: m.name,
           value: m.out,
-          display: `${formatQtyIn(m.out, m.unit)} ${unitLabel(m.unit, m.out)}`,
-          sub: m.in ? `${formatQtyIn(m.in, m.unit)} received` : null,
-        })), { empty: 'No stock has left in this window.' }),
+          display: quantityAndUnit(m.out, m.unit),
+          sub: m.in ? t('reports.received', { quantity: formatQtyIn(m.in, m.unit) }) : null,
+        })), { empty: t('reports.noOut') }),
         reachNote()
       ),
       el('div.card', {},
-        el('h3.report-title', {}, 'Not moving'),
-        el('p.small.muted', {}, `On hand, nothing sold in ${Math.max(days, 30)} days`),
+        el('h3.report-title', {}, t('reports.deadStock')),
+        el('p.small.muted', {}, t('reports.deadWindow', { days: Math.max(days, 30) })),
         dead.length
           ? el('div.item-list.flush', {}, dead.map(({ product: p, value }) => el('a.item-row', {
             href: productHref(p.id),
           },
             el('div.grow', {},
               el('div.title', {}, p.name),
-              el('div.sub', {}, `${formatQtyIn(p.quantity, p.unit)} ${unitLabel(p.unit, p.quantity)} on hand`)
+              el('div.sub', {}, t('reports.onHand', { quantity: quantityAndUnit(p.quantity, p.unit) }))
             ),
             el('strong', {}, money(value))
           )))
-          : el('p.chart-empty', {}, 'Everything on hand has moved recently.')
+          : el('p.chart-empty', {}, t('reports.noDeadStock'))
       )
     ));
 
@@ -148,55 +145,52 @@ export function reportsView() {
     const unpriced = untrackedSales(store.activity, { days });
     const listMargin = averageMargin(store.products);
 
-    root.append(el('h2.section-title', {}, 'Sales'));
+    root.append(el('h2.section-title', {}, t('reports.sales')));
     if (!sales.length) {
       root.append(el('div.card', {},
-        el('h3.report-title', {}, 'No sales recorded yet'),
+        el('h3.report-title', {}, t('reports.noSales')),
         el('p.small.muted', { style: { marginTop: '4px' } },
-          'The Remove form records what each unit sold for when the reason is “Sold”. '
-          + 'Once it does, revenue, cost of goods, and real gross profit show up here.'),
+          t('reports.noSalesHint')),
         unpriced.count
           ? el('p.small.muted', { style: { marginTop: '8px' } },
-            `${formatQty(unpriced.count)} removal${unpriced.count === 1 ? '' : 's'} in this window`
-            + ` carr${unpriced.count === 1 ? 'ies' : 'y'} no price.`)
+            countedText('reports.unpricedSimple', unpriced.count))
           : null
       ));
     } else {
       root.append(
         el('div.stat-grid', {},
-          statTile('cart', 'Revenue', money(sold.revenue),
-            `${formatQty(sold.sales)} sale${sold.sales === 1 ? '' : 's'} in ${days} days`),
-          statTile('boxes', 'Cost of goods', money(sold.cost), 'At the cost recorded on each sale'),
-          statTile('chart', 'Gross profit', money(sold.profit),
-            sold.profit < 0 ? 'Sold below cost' : 'Revenue less cost of goods',
+          statTile('cart', t('reports.revenue'), money(sold.revenue),
+            countedText('reports.salesWindow', sold.sales, { days })),
+          statTile('boxes', t('reports.costOfGoods'), money(sold.cost), t('reports.costRecorded')),
+          statTile('chart', t('reports.grossProfit'), money(sold.profit),
+            sold.profit < 0 ? t('reports.soldBelowCost') : t('reports.profitDefinition'),
             sold.profit < 0 ? 'critical' : ''),
-          statTile('percent', 'Realized margin', sold.margin === null ? '–' : percent(sold.margin),
-            listMargin === null ? 'On what actually sold' : `List margin averages ${percent(listMargin)}`)
+          statTile('percent', t('reports.realizedMargin'), sold.margin === null ? '–' : percent(sold.margin),
+            listMargin === null ? t('reports.actualSales') : t('reports.listMargin', { margin: percent(listMargin) }))
         ),
         el('div.card', { style: { marginTop: '10px' } },
           el('div.report-head', {},
             el('div', {},
-              el('h3.report-title', {}, 'Top earners'),
-              el('p.small.muted', {}, `Gross profit in the last ${days} days`)
+              el('h3.report-title', {}, t('reports.topEarners')),
+              el('p.small.muted', {}, t('reports.profitWindow', { days }))
             ),
             sold.units > 0
-              ? el('span.badge.ok', { title: 'Units sold across counted products' },
-                `${formatQty(sold.units)} ${unitLabel(EACH, sold.units)} sold`)
+              ? el('span.badge.ok', { title: t('reports.countedUnitsSold') },
+                t('reports.quantitySold', { quantity: quantityAndUnit(sold.units) }))
               : null
           ),
           barList(earners.map((r) => ({
             label: r.name,
             value: r.profit,
             display: money(r.profit),
-            sub: `${formatQtyIn(r.units, r.unit)} ${unitLabel(r.unit, r.units)} · ${money(r.revenue)} revenue`,
-          })), { empty: 'Nothing has sold at a recorded price in this window.' }),
+            sub: t('reports.productRevenue', { quantity: quantityAndUnit(r.units, r.unit), amount: money(r.revenue) }),
+          })), { empty: t('reports.noPricedSales') }),
           sales.length > earners.length
-            ? el('p.small.muted', { style: { marginTop: '10px' } }, `Showing the top ${earners.length} of ${sales.length}.`)
+            ? el('p.small.muted', { style: { marginTop: '10px' } }, t('reports.topRows', { shown: earners.length, total: sales.length }))
             : null,
           unpriced.count
             ? el('p.small.muted', { style: { marginTop: '10px' } },
-              `${formatQty(unpriced.count)} removal${unpriced.count === 1 ? '' : 's'} in this window`
-              + ` carr${unpriced.count === 1 ? 'ies' : 'y'} no price and ${unpriced.count === 1 ? 'is' : 'are'} not counted here.`)
+              countedText('reports.unpricedExcluded', unpriced.count))
             : null
         )
       );
@@ -207,14 +201,14 @@ export function reportsView() {
     const shrinkTotals = shrinkageTotals(shrink);
     const untagged = unspecifiedRemovals(store.activity, { days });
 
-    root.append(el('h2.section-title', {}, 'Shrinkage'), el('div.card', {},
+    root.append(el('h2.section-title', {}, t('reports.shrinkage')), el('div.card', {},
       el('div.report-head', {},
         el('div', {},
-          el('h3.report-title', {}, shrink.length ? `${money(shrinkTotals.value)} written off` : 'No write-offs'),
-          el('p.small.muted', {}, `Damaged, expired, or lost in the last ${days} days, at cost`)
+          el('h3.report-title', {}, shrink.length ? t('reports.writtenOff', { amount: money(shrinkTotals.value) }) : t('reports.noWriteOffs')),
+          el('p.small.muted', {}, t('reports.writeOffWindow', { days }))
         ),
         shrinkTotals.units > 0
-          ? el('span.badge.out', { title: 'Units lost across counted products' }, `${formatQty(shrinkTotals.units)} ${unitLabel(EACH, shrinkTotals.units)}`)
+          ? el('span.badge.out', { title: t('reports.countedUnitsLost') }, quantityAndUnit(shrinkTotals.units))
           : null
       ),
       shrink.length
@@ -223,16 +217,16 @@ export function reportsView() {
           value: r.value,
           display: money(r.value),
           sub: Object.entries(r.reasons)
-            .map(([k, n]) => `${formatQtyIn(n, r.unit)} ${unitLabel(r.unit, n)} ${reasonLabel(k).toLowerCase()}`)
+            .map(([k, n]) => `${quantityAndUnit(n, r.unit)} ${displayReason(k).toLowerCase()}`)
             .join(' · '),
         })))
-        : el('p.chart-empty', {}, 'Nothing tagged damaged, expired, or lost in this window. Reasons on the Remove form feed this report.'),
+        : el('p.chart-empty', {}, t('reports.noShrinkage')),
       shrink.length > 8
-        ? el('p.small.muted', { style: { marginTop: '10px' } }, `Showing the 8 biggest of ${shrink.length}.`)
+        ? el('p.small.muted', { style: { marginTop: '10px' } }, t('reports.largestShrinkage', { total: shrink.length }))
         : null,
       untagged
         ? el('p.small.muted', { style: { marginTop: '10px' } },
-          `${formatQty(untagged)} removal${untagged === 1 ? '' : 's'} in this window carr${untagged === 1 ? 'ies' : 'y'} no reason and ${untagged === 1 ? 'isn’t' : 'aren’t'} counted here.`)
+          countedText('reports.noReason', untagged))
         : null
     ));
 
@@ -247,53 +241,53 @@ export function reportsView() {
         el('div.report-head', {},
           el('div', {},
             el('h3.report-title', {}, found.short
-              ? `${money(found.short)} unaccounted for by counting`
-              : 'Counting found nothing missing'),
-            el('p.small.muted', {}, `Across ${formatQty(counts.length)} count${counts.length === 1 ? '' : 's'} in the last ${days} days`)
+              ? t('reports.countShort', { amount: money(found.short) })
+              : t('reports.countNoShort')),
+            el('p.small.muted', {}, countedText('reports.countsWindow', counts.length, { days }))
           ),
           found.over
-            ? el('span.badge.ok', { title: 'Counted more than expected' }, `${money(found.over)} found`)
+            ? el('span.badge.ok', { title: t('reports.countOverTitle') }, t('reports.countOver', { amount: money(found.over) }))
             : null
         ),
         barList(counts.slice(0, 8).map((r) => ({
-          label: countLabel(r),
+          label: displayCount(r),
           value: Math.abs(Number(r.value) || 0),
           display: `${r.value > 0 ? '+' : ''}${money(r.value)}`,
           sub: [
-            `${formatQty(r.counted)} counted`,
-            r.skipped ? `${formatQty(r.skipped)} skipped` : null,
-            r.unitsShort ? `${formatQty(r.unitsShort)} ${unitLabel(EACH, r.unitsShort)} short` : null,
+            t('reports.counted', { quantity: formatQty(r.counted) }),
+            r.skipped ? t('reports.countSkipped', { quantity: formatQty(r.skipped) }) : null,
+            r.unitsShort ? t('reports.countUnitsShort', { quantity: quantityAndUnit(r.unitsShort) }) : null,
           ].filter(Boolean).join(' · '),
-        })), { empty: 'No counts in this window.' }),
+        })), { empty: t('reports.noCounts') }),
         el('p.small.muted', { style: { marginTop: '10px' } },
-          'Each count is one point: what it found, valued at what the stock cost that day. Past counts live on the Stocktake page.')
+          t('reports.countValuation'))
       ));
     }
 
     /* --- Where the value sits --- */
-    const byCategory = valueByCategory(store.products);
-    const byLocation = valueByLocation(store.products, store.locations);
+    const byCategory = valueByCategory(store.products, t('reports.uncategorized'));
+    const byLocation = valueByLocation(store.products, store.locations, t('stock.locationUnassigned'));
 
-    root.append(el('h2.section-title', {}, 'Where the value sits'), el('div.report-grid', {},
+    root.append(el('h2.section-title', {}, t('reports.valueBreakdown')), el('div.report-grid', {},
       el('div.card', {},
-        el('h3.report-title', {}, 'By category'),
-        el('p.small.muted', {}, 'At purchase cost'),
+        el('h3.report-title', {}, t('reports.byCategory')),
+        el('p.small.muted', {}, t('ui.at_purchase_cost')),
         barList(byCategory.slice(0, 8).map((r) => ({
           label: r.label,
           value: r.value,
           display: money(r.value),
-          sub: `${formatQty(r.products)} product${r.products === 1 ? '' : 's'}`,
-        })), { empty: 'No categories yet.' })
+          sub: countedText('reports.products', r.products),
+        })), { empty: t('reports.noCategories') })
       ),
       el('div.card', {},
-        el('h3.report-title', {}, 'By location'),
-        el('p.small.muted', {}, 'At purchase cost'),
+        el('h3.report-title', {}, t('reports.byLocation')),
+        el('p.small.muted', {}, t('ui.at_purchase_cost')),
         barList(byLocation.slice(0, 8).map((r) => ({
           label: r.label,
           value: r.value,
           display: money(r.value),
-          sub: `${formatQty(r.products)} product${r.products === 1 ? '' : 's'}`,
-        })), { empty: 'No stock assigned to a location.' })
+          sub: countedText('reports.products', r.products),
+        })), { empty: t('reports.noLocatedStock') })
       )
     ));
 
@@ -302,10 +296,10 @@ export function reportsView() {
     const below = margins.filter((m) => m.belowCost);
     const average = averageMargin(store.products);
 
-    root.append(el('h2.section-title', {}, 'Margins'));
+    root.append(el('h2.section-title', {}, t('reports.margins')));
     if (!margins.length) {
       root.append(el('div.card', {}, el('p.small.muted', {},
-        'Add a selling price alongside the purchase cost and margins show up here.')));
+        t('reports.noMargins'))));
     } else {
       // Active products only, like the numerator — and every other
       // number on this page. Archived items can't be priced into the
@@ -314,29 +308,30 @@ export function reportsView() {
       // verb follows the count, so one priced product of one doesn't
       // read "1 of 1 products are priced".
       const priceable = activeProducts(store.products).length;
-      const priced = `${margins.length} of ${formatQty(priceable)} product${priceable === 1 ? '' : 's'}`
-        + ` ${margins.length === 1 ? 'is' : 'are'} priced`;
+      const priced = margins.length === 1 && priceable > 1
+        ? t('reports.pricedSingleAmongMany', { count: formatQty(margins.length), total: formatQty(priceable) })
+        : countedText('reports.priced', margins.length, { total: formatQty(priceable) });
       root.append(el('div.card', {},
         el('div.report-head', {},
           el('div', {},
-            el('h3.report-title', {}, `${percent(average)} average margin`),
+            el('h3.report-title', {}, t('reports.averageMargin', { margin: percent(average) })),
             el('p.small.muted', {}, priced)
           ),
           below.length
-            ? el('span.badge.out', { title: 'Selling below what it cost' }, `${below.length} below cost`)
+            ? el('span.badge.out', { title: t('reports.belowCostTitle') }, t('reports.belowCostCount', { count: formatQty(below.length) }))
             : null
         ),
         el('div.table-wrap', { style: { marginTop: '12px' } }, el('table.table.compact', {},
           el('thead', {}, el('tr', {},
-            el('th', { scope: 'col' }, 'Product'),
-            el('th.num', { scope: 'col' }, 'Cost'),
-            el('th.num', { scope: 'col' }, 'Price'),
-            el('th.num', { scope: 'col' }, 'Margin')
+            el('th', { scope: 'col' }, t('ui.product')),
+            el('th.num', { scope: 'col' }, t('ui.cost')),
+            el('th.num', { scope: 'col' }, t('ui.price')),
+            el('th.num', { scope: 'col' }, t('reports.marginRate'))
           )),
           el('tbody', {}, margins.slice(0, 12).map((m) => el('tr', {},
             el('td', {},
               el('a.cell-link', { href: productHref(m.product.id) }, el('div.cell-main', {}, m.product.name)),
-              m.belowCost ? el('div.cell-sub', { style: { color: 'var(--danger)' } }, 'Below cost') : null
+              m.belowCost ? el('div.cell-sub', { style: { color: 'var(--danger)' } }, t('reports.belowCost')) : null
             ),
             el('td.num', {}, money(m.cost)),
             el('td.num', {}, money(m.product.price)),
@@ -345,7 +340,7 @@ export function reportsView() {
           )))
         )),
         margins.length > 12
-          ? el('p.small.muted', { style: { marginTop: '10px' } }, `Showing the 12 thinnest of ${margins.length}.`)
+          ? el('p.small.muted', { style: { marginTop: '10px' } }, t('reports.lowestMargins', { total: margins.length }))
           : null
       ));
     }
@@ -353,7 +348,7 @@ export function reportsView() {
 
   function exportCSV() {
     if (!store.products.length && !store.activity.length) {
-      toast('Nothing to export yet', { icon: 'info' });
+      toast(t('ui.nothing_to_export_yet'), { icon: 'info' });
       return;
     }
     const rows = reportRows({
@@ -365,7 +360,7 @@ export function reportsView() {
       days,
     });
     downloadFile(`inventory-report-${days}d-${dateStamp()}.csv`, toCSV(rows));
-    toast('Report exported', { icon: 'fileDown' });
+    toast(t('reports.exported'), { icon: 'fileDown' });
   }
 
   /** How far back the movement numbers can actually see. */
@@ -374,8 +369,9 @@ export function reportsView() {
     if (!oldest) return null;
     const archived = store.archives.length;
     return el('p.small.muted', { style: { marginTop: '10px' } },
-      `Counted from the activity log, which reaches back to ${timeAgo(oldest)}`,
-      archived ? '; older months are archived and not counted here.' : '.');
+      t(archived ? 'reports.logReachArchived' : 'reports.logReach', {
+        date: language === 'en' ? timeAgo(oldest) : shortDateFormat.format(new Date(oldest)),
+      }));
   }
 
   function segmented(label, options, current, onPick) {
@@ -416,12 +412,31 @@ function statTile(ic, label, value, sub, tone = '') {
  * in a right-aligned, tabular-figure column. Intl, not toFixed, so the
  * separator matches every other number on the page.
  */
-const PCT_FMT = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const PCT_FMT = new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percent = (n) => `${PCT_FMT.format(Number(n) || 0)}%`;
 
 /** "4 Aug" — short enough for an axis end. */
+const shortDateFormat = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
+
+function countedText(key, count, values = {}) {
+  return t(count === 1 ? `${key}_one` : `${key}_other`, { ...values, count: formatQty(count) });
+}
+
+function quantityAndUnit(quantity, unit = EACH) {
+  const label = language === 'zh-CN' && isCountUnit(unit) ? t('ui.count_unit_each') : unitLabel(unit, quantity);
+  return `${formatQtyIn(quantity, unit)} ${label}`;
+}
+
+function displayCount(record) {
+  const recorded = record.scope?.label;
+  const scope = !recorded || (recorded === 'Everything' && !record.scope.category && record.scope.locationId == null)
+    ? t('ui.everything')
+    : recorded;
+  return `${scope} · ${shortDateFormat.format(new Date(Number(record.committedAt) || Date.now()))}`;
+}
+
 function shortDate(iso) {
   const [y, m, d] = String(iso).split('-').map(Number);
   if (!y) return String(iso);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return shortDateFormat.format(new Date(y, m - 1, d));
 }

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Take out: a basket of stock leaving in one pass. Scan or search items
  * in, adjust the odd line, commit once — instead of one dialog per
@@ -16,8 +17,9 @@ import { store } from '../lib/store.js';
 import {
   takeoutTotals, takeoutRef, lineReason, lineLocation, linePrice, lineAvailable,
 } from '../lib/takeout.js';
-import { REMOVAL_REASONS, reasonLabel } from '../lib/activity.js';
-import { UNASSIGNED, UNASSIGNED_LABEL, stockAt } from '../lib/stock.js';
+import { REMOVAL_REASONS } from '../lib/activity.js';
+import { displayReason } from '../ui/activity.js';
+import { UNASSIGNED, stockAt } from '../lib/stock.js';
 import { activeProducts } from '../lib/inventory.js';
 import { kitMode, recipeSummary } from '../lib/kits.js';
 import { searchRank } from '../lib/search.js';
@@ -71,7 +73,7 @@ export function takeoutView() {
     let reason = 'sold';
     let locationId = null;
 
-    const reasonChips = el('div.chips', { role: 'group', 'aria-label': 'Reason' },
+    const reasonChips = el('div.chips', { role: 'group', 'aria-label': t("ui.reason") },
       REMOVAL_REASONS.map((r) => el('button.chip', {
         type: 'button',
         dataset: { key: r.key },
@@ -82,17 +84,17 @@ export function takeoutView() {
             b.setAttribute('aria-pressed', String(b.dataset.key === r.key));
           }
         },
-      }, r.label))
+      }, displayReason(r.key)))
     );
 
     const locSelect = el('select.select', {
       id: 'to-loc',
-      'aria-label': 'Where the stock leaves from',
+      'aria-label': t("ui.where_the_stock_leaves_from"),
       onchange: () => { locationId = locSelect.value === '*' ? null : locSelect.value; },
     },
-      el('option', { value: '*' }, 'Each product’s own location'),
+      el('option', { value: '*' }, t("ui.each_products_own_location")),
       store.locations.map((l) => el('option', { value: l.id }, l.name)),
-      el('option', { value: UNASSIGNED }, UNASSIGNED_LABEL)
+      el('option', { value: UNASSIGNED }, t('stock.locationUnassigned'))
     );
 
     const noteInput = el('input.input', {
@@ -107,7 +109,7 @@ export function takeoutView() {
       } catch (err) {
         console.error(err);
         start.disabled = false;
-        toast('Couldn’t start. Check your connection', { icon: 'wifiOff' });
+        toast(t("ui.couldnt_start_check_your_connection"), { icon: 'wifiOff' });
       }
     };
 
@@ -116,19 +118,19 @@ export function takeoutView() {
     append(root, [
       el('div.view-head', {},
         el('div', {},
-          el('h1.view-title', {}, 'Take out'),
-          el('p.view-sub', {}, 'Scan a whole basket of stock out in one pass')
+          el('h1.view-title', {}, t("stock.takeOut")),
+          el('p.view-sub', {}, t("ui.scan_a_whole_basket_of_stock_out_in_one_pass"))
         )
       ),
       el('div.card', {},
-        el('div.field', {}, el('label', {}, 'Reason'), reasonChips),
+        el('div.field', {}, el('label', {}, t("ui.reason")), reasonChips),
         el('div.field-grid', {},
           el('div.field', {},
-            el('label', { htmlFor: 'to-loc' }, 'From'),
+            el('label', { htmlFor: 'to-loc' }, t("ui.from")),
             el('div.select-wrap', {}, locSelect)
           ),
           el('div.field', {},
-            el('label', { htmlFor: 'to-note' }, 'Note'),
+            el('label', { htmlFor: 'to-note' }, t("ui.note")),
             noteInput
           )
         ),
@@ -142,9 +144,9 @@ export function takeoutView() {
       !activeProducts(store.products).length
         ? el('div.card', {}, el('div.empty', {},
           el('div.empty-icon', { html: icon('package', 26) }),
-          el('h3', {}, 'Nothing to take out yet'),
-          el('p', {}, 'Add or import some products first.'),
-          el('button.btn.btn-primary', { onclick: () => openProductForm() }, 'Add product')
+          el('h3', {}, t("ui.nothing_to_take_out_yet")),
+          el('p', {}, t("ui.add_or_import_some_products_first")),
+          el('button.btn.btn-primary', { onclick: () => openProductForm() }, t("ui.add_product"))
         ))
         : null,
     ]);
@@ -159,8 +161,8 @@ export function takeoutView() {
       ...CODE_FIELD,
       type: 'search',
       value: ui.query,
-      placeholder: 'Scan, or search a product to add',
-      'aria-label': 'Add a product to the basket',
+      placeholder: t("ui.scan_or_search_a_product_to_add"),
+      'aria-label': t("ui.add_a_product_to_the_basket"),
       oninput: debounce(() => { ui.query = search.value; renderSuggestions(); }, 150),
       onkeydown: (e) => {
         if (e.key !== 'Enter') return;
@@ -174,7 +176,7 @@ export function takeoutView() {
         if (exact) { addProduct(exact.id); clearSearch(); return; }
         const first = suggestionsFor(code)[0];
         if (first) { addProduct(first.id); clearSearch(); return; }
-        toast(`No product matches “${code}”`, { icon: 'circleAlert' });
+        toast(t('takeout.codeMissing', { code }), { icon: 'circleAlert' });
       },
     });
 
@@ -191,12 +193,12 @@ export function takeoutView() {
     root.append(
       el('div.view-head', {},
         el('div', {},
-          el('h1.view-title', {}, 'Take out'),
+          el('h1.view-title', {}, t("stock.takeOut")),
           subLine
         ),
         el('div.view-actions', {},
-          el('button.btn.btn-secondary.scan-btn', { html: icon('barcode', 16, 2), onclick: startScanning }, ' Scan'),
-          el('button.btn.btn-ghost', { onclick: cancelBasket }, 'Discard'),
+          el('button.btn.btn-secondary.scan-btn', { html: icon('barcode', 16, 2), onclick: startScanning }, " " + t("ui.scan")),
+          el('button.btn.btn-ghost', { onclick: cancelBasket }, t("ui.discard")),
           commitBtn
         )
       ),
@@ -269,7 +271,7 @@ export function takeoutView() {
       scrollToLine(ui.flashId);
     } catch (err) {
       console.error(err);
-      toast('Couldn’t add that. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_add_that_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -287,14 +289,14 @@ export function takeoutView() {
     const session = store.takeout;
     const totals = takeoutTotals(session, store.products);
     const currency = store.settings.currency;
-    sheet.subLine.textContent = `${reasonLabel(session.reason)} · started ${timeAgo(session.startedAt)}`;
+    sheet.subLine.textContent = t('takeout.started', { reason: displayReason(session.reason), time: timeAgo(session.startedAt) });
     sheet.totalsLine.textContent = totals.lines
       ? [
         `${formatQty(totals.lines)} line${totals.lines === 1 ? '' : 's'}`,
         totals.units ? `${formatQty(totals.units)} ${unitLabel('each', totals.units)}` : null,
         totals.revenue ? `${formatMoney(totals.revenue, currency)} in` : null,
       ].filter(Boolean).join(' · ')
-      : 'Nothing in the basket yet';
+      : t("ui.nothing_in_the_basket_yet");
     sheet.commitBtn.disabled = !totals.lines;
     renderDefaults(session);
     renderRows(session);
@@ -318,26 +320,26 @@ export function takeoutView() {
     }
 
     const save = (patch) => store.setTakeoutDefaults(patch)
-      .catch(() => toast('Couldn’t save. Check your connection', { icon: 'wifiOff' }));
+      .catch(() => toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' }));
 
     const reasonSelect = el('select.select', {
-      'aria-label': 'Reason for the whole basket',
+      'aria-label': t("ui.reason_for_the_whole_basket"),
       onchange: () => save({ reason: reasonSelect.value }),
-    }, REMOVAL_REASONS.map((r) => el('option', { value: r.key }, r.label)));
+    }, REMOVAL_REASONS.map((r) => el('option', { value: r.key }, displayReason(r.key))));
 
     const locSelect = el('select.select', {
-      'aria-label': 'Where the whole basket leaves from',
+      'aria-label': t("ui.where_the_whole_basket_leaves_from"),
       onchange: () => save({ locationId: locSelect.value === '*' ? null : locSelect.value }),
     },
-      el('option', { value: '*' }, 'Each product’s own location'),
+      el('option', { value: '*' }, t("ui.each_products_own_location")),
       store.locations.map((l) => el('option', { value: l.id }, l.name)),
-      el('option', { value: UNASSIGNED }, UNASSIGNED_LABEL)
+      el('option', { value: UNASSIGNED }, t('stock.locationUnassigned'))
     );
 
     const noteInput = el('input.input', {
       maxLength: 120,
-      placeholder: 'Note for the whole basket',
-      'aria-label': 'Note for the whole basket',
+      placeholder: t("ui.note_for_the_whole_basket"),
+      'aria-label': t("ui.note_for_the_whole_basket"),
       onchange: () => save({ note: noteInput.value }),
     });
 
@@ -382,8 +384,8 @@ export function takeoutView() {
     if (!lines.length) {
       sheet.listWrap.append(el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('barcode', 26) }),
-        el('h3', {}, 'Scan the first item'),
-        el('p', {}, 'Point a scanner at it, or search for it above. Each scan of the same item counts one more.')
+        el('h3', {}, t("ui.scan_the_first_item")),
+        el('p', {}, t("ui.point_a_scanner_at_it_or_search_for_it_above_each_scan"))
       )));
       return;
     }
@@ -409,22 +411,22 @@ export function takeoutView() {
           // basket, which is what the X does — say so rather than
           // committing a line that removes nothing.
           qtyInput.value = String(line.qty);
-          toast('Use the ✕ to take a line out of the basket', { icon: 'info' });
+          toast(t("ui.use_the_to_take_a_line_out_of_the_basket"), { icon: 'info' });
           return;
         }
         store.setTakeoutLine(line.id, { qty: v })
-          .catch(() => toast('Couldn’t save. Check your connection', { icon: 'wifiOff' }));
+          .catch(() => toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' }));
       },
     });
 
     const priceInput = el('input.input.order-qty', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
       value: line.price === null || line.price === undefined ? '' : String(line.price),
-      placeholder: 'Unpriced',
+      placeholder: t("ui.unpriced"),
       'aria-label': `Sale price per ${unitLabel(unit, 1)} of ${line.name}`,
       onchange: () => {
         store.setTakeoutLine(line.id, { price: priceInput.value.trim() === '' ? null : priceInput.valueAsNumber })
-          .catch(() => toast('Couldn’t save. Check your connection', { icon: 'wifiOff' }));
+          .catch(() => toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' }));
       },
     });
 
@@ -447,16 +449,16 @@ export function takeoutView() {
           type: 'button',
           html: icon('more', 16),
           'aria-label': `Options for ${line.name}`,
-          title: 'Reason, location, note',
+          title: t("ui.reason_location_note"),
           onclick: () => openLineOptions(line.id),
         }),
         el('button.icon-btn', {
           type: 'button',
           html: icon('x', 16),
           'aria-label': `Take ${line.name} out of the basket`,
-          title: 'Remove line',
+          title: t("ui.remove_line"),
           onclick: () => store.removeTakeoutLine(line.id)
-            .catch(() => toast('Couldn’t save. Check your connection', { icon: 'wifiOff' })),
+            .catch(() => toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' })),
         })
       )
     );
@@ -487,7 +489,7 @@ export function takeoutView() {
     const reason = lineReason(session, line);
     const price = linePrice(session, line);
     const own = [];
-    if (line.reason) own.push(reasonLabel(line.reason));
+    if (line.reason) own.push(displayReason(line.reason));
     if (typeof line.locationId === 'string') own.push(store.locationName(line.locationId));
 
     if (document.activeElement !== qtyInput) qtyInput.value = String(line.qty);
@@ -500,7 +502,7 @@ export function takeoutView() {
 
     sub.textContent = [
       !product
-        ? 'No longer in the products list'
+        ? t("ui.no_longer_in_the_products_list")
         : (sellKit
           ? `${formatQtyIn(available, unit)} available from ${recipeSummary(product, store.products)}`
           : `${formatQtyIn(available, unit)} at ${store.locationName(lineLocation(session, line, product))}`),
@@ -529,8 +531,8 @@ export function takeoutView() {
     const product = store.productById(line.productId);
 
     const reasonSelect = el('select.select', { id: 'tol-reason' },
-      el('option', { value: '', selected: !line.reason }, `Same as the basket (${reasonLabel(session.reason)})`),
-      REMOVAL_REASONS.map((r) => el('option', { value: r.key, selected: line.reason === r.key }, r.label))
+      el('option', { value: '', selected: !line.reason }, t('takeout.basketReason', { reason: displayReason(session.reason) })),
+      REMOVAL_REASONS.map((r) => el('option', { value: r.key, selected: line.reason === r.key }, displayReason(r.key)))
     );
 
     // What "inherit" actually resolves to for this line, named: the
@@ -544,15 +546,15 @@ export function takeoutView() {
       store.locations.map((l) => el('option', {
         value: l.id, selected: line.locationId === l.id,
       }, `${l.name}${product ? `: ${formatQtyIn(stockAt(product, l.id), product.unit)}` : ''}`)),
-      el('option', { value: UNASSIGNED, selected: line.locationId === UNASSIGNED }, UNASSIGNED_LABEL)
+      el('option', { value: UNASSIGNED, selected: line.locationId === UNASSIGNED }, t('stock.locationUnassigned'))
     );
 
     const noteInput = el('input.input', {
       id: 'tol-note', maxLength: 120, value: line.note || '',
-      placeholder: session.note || 'Same as the basket',
+      placeholder: session.note || t("ui.same_as_the_basket"),
     });
 
-    const save = el('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Save line');
+    const save = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("ui.save_line"));
     const form = el('form', {
       onsubmit: async (e) => {
         e.preventDefault();
@@ -567,21 +569,21 @@ export function takeoutView() {
         } catch (err) {
           console.error(err);
           save.disabled = false;
-          toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+          toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
         }
       },
     },
       el('p.confirm-message', { style: { marginBottom: '14px' } },
         el('strong', {}, line.name),
         line.sku ? el('span.muted.mono', {}, `  ${line.sku}`) : null),
-      el('div.field', {}, el('label', { htmlFor: 'tol-reason' }, 'Reason'), el('div.select-wrap', {}, reasonSelect)),
-      el('div.field', {}, el('label', { htmlFor: 'tol-loc' }, 'From'), el('div.select-wrap', {}, locSelect)),
-      el('div.field', {}, el('label', { htmlFor: 'tol-note' }, 'Note'), noteInput),
+      el('div.field', {}, el('label', { htmlFor: 'tol-reason' }, t("ui.reason")), el('div.select-wrap', {}, reasonSelect)),
+      el('div.field', {}, el('label', { htmlFor: 'tol-loc' }, t("ui.from")), el('div.select-wrap', {}, locSelect)),
+      el('div.field', {}, el('label', { htmlFor: 'tol-note' }, t("ui.note")), noteInput),
       save
     );
 
     const modal = openModal({
-      title: 'This line',
+      title: t("ui.this_line"),
       content: form,
       unsaved: () => reasonSelect.value !== (line.reason || '')
         || locSelect.value !== (typeof line.locationId === 'string' ? line.locationId : '*')
@@ -607,13 +609,13 @@ export function takeoutView() {
       line = await store.scanIntoTakeout(code);
     } catch (err) {
       console.error(err);
-      toast('Couldn’t add that. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_add_that_check_your_connection"), { icon: 'wifiOff' });
       return null;
     }
     if (!line) {
-      toast(`No product with code ${code}`, {
+      toast(t('takeout.codeMissing', { code }), {
         icon: 'circleAlert',
-        action: { label: 'Add it', onClick: () => openProductForm(null, { prefill: { barcode: code } }) },
+        action: { label: t("ui.add_it"), onClick: () => openProductForm(null, { prefill: { barcode: code } }) },
       });
       return null;
     }
@@ -625,8 +627,8 @@ export function takeoutView() {
 
   function startScanning() {
     openScanner({
-      title: 'Scan into the basket',
-      hint: 'Each scan adds one. The scanner stays open for the next item.',
+      title: t("ui.scan_into_the_basket"),
+      hint: t("ui.each_scan_adds_one_the_scanner_stays_open_for_the_next_item"),
       continuous: true,
       onCode: async (code) => {
         const line = await handleScan(code);
@@ -638,18 +640,18 @@ export function takeoutView() {
   async function cancelBasket() {
     const lines = store.takeout?.lines.length || 0;
     const ok = await confirmDialog({
-      title: 'Discard this basket?',
+      title: t("ui.discard_this_basket_question"),
       message: lines
         ? `${lines} line${lines === 1 ? ' is' : 's are'} thrown away and nothing about stock changes.`
-        : 'The basket is discarded; nothing about stock changes.',
-      confirmLabel: 'Discard basket',
+        : t("ui.the_basket_is_discarded_nothing_about_stock_changes"),
+      confirmLabel: t("ui.discard_basket"),
     });
     if (!ok) return;
     try {
       await store.cancelTakeout();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t discard. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_discard_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -671,29 +673,29 @@ export function takeoutView() {
           console.error(err);
           commit.disabled = false;
           toast(err?.message === 'Nothing in the basket could be taken out'
-            ? 'Nothing left to take out. Every line’s stock is already gone'
-            : 'Couldn’t take it out. Check your connection', { icon: 'wifiOff' });
+            ? t("ui.nothing_left_to_take_out_every_lines_stock_is_already_gone")
+            : t("ui.couldnt_take_it_out_check_your_connection"), { icon: 'wifiOff' });
           return;
         }
         modal.close();
         const n = token.count ?? token.lines.length;
-        toast(`${n} line${n === 1 ? '' : 's'} taken out`, {
+        toast(t(n === 1 ? 'takeout.done_one' : 'takeout.done_other', { count: n }), {
           icon: 'packageMinus',
           action: {
-            label: 'Undo',
+            label: t("ui.undo"),
             onClick: async () => {
               try {
                 await store.undoTakeout(token);
-                toast('Take-out undone. The stock is back', { icon: 'rotateCcw' });
+                toast(t("ui.take_out_undone_the_stock_is_back"), { icon: 'rotateCcw' });
               } catch (err) {
                 console.error(err);
-                toast('Couldn’t undo. Check your connection', { icon: 'wifiOff' });
+                toast(t("ui.couldnt_undo_check_your_connection"), { icon: 'wifiOff' });
               }
             },
           },
         });
       },
-    }, 'Take it out');
+    }, t("ui.take_it_out"));
 
     const content = el('div', {},
       el('p.confirm-message', {},
@@ -702,11 +704,11 @@ export function takeoutView() {
         totals.revenue ? `: ${formatMoney(totals.revenue, currency)} in, ${formatMoney(totals.profit, currency)} gross profit at today’s cost.` : '.'),
       el('div.table-wrap', { style: { margin: '10px 0' } }, el('table.table.compact', {},
         el('thead', {}, el('tr', {},
-          el('th', { scope: 'col' }, 'Product'),
-          el('th', { scope: 'col' }, 'Reason'),
-          el('th', { scope: 'col' }, 'From'),
-          el('th.num', { scope: 'col' }, 'Qty'),
-          el('th.num', { scope: 'col' }, 'Takes in')
+          el('th', { scope: 'col' }, t("ui.product")),
+          el('th', { scope: 'col' }, t("ui.reason")),
+          el('th', { scope: 'col' }, t("ui.from")),
+          el('th.num', { scope: 'col' }, t("stock.quantityShort")),
+          el('th.num', { scope: 'col' }, t("ui.takes_in"))
         )),
         el('tbody', {}, session.lines.map((line) => {
           const product = store.productById(line.productId);
@@ -719,12 +721,12 @@ export function takeoutView() {
             el('td', {},
               el('div.cell-main', {}, line.name),
               !product
-                ? el('div.cell-sub', { style: { color: 'var(--danger)' } }, 'Deleted. This line is skipped')
+                ? el('div.cell-sub', { style: { color: 'var(--danger)' } }, t("ui.deleted_this_line_is_skipped"))
                 : (short
                   ? el('div.cell-sub', { style: { color: 'var(--warn)' } }, `Only ${formatQtyIn(available, unit)} here; that much leaves`)
                   : null)
             ),
-            el('td', {}, reasonLabel(lineReason(session, line))),
+            el('td', {}, displayReason(lineReason(session, line))),
             el('td', {}, sellKit
               ? el('span.muted', {}, 'its components')
               : store.locationName(lineLocation(session, line, product))),
@@ -736,15 +738,15 @@ export function takeoutView() {
       el('p.small.muted', {}, [
         `Recorded as one event: “${takeoutRef(session)}”`,
         totals.unpriced ? `${totals.unpriced} sold line${totals.unpriced === 1 ? '' : 's'} carry no price` : null,
-        'A snapshot is taken first, and you can undo the whole basket afterwards.',
+        t("ui.a_snapshot_is_taken_first_and_you_can_undo_the_whole_basket"),
       ].filter(Boolean).join(' · ')),
       el('div.row.row-end', { style: { marginTop: '12px' } },
-        el('button.btn.btn-ghost', { onclick: () => modal.close() }, 'Keep scanning'),
+        el('button.btn.btn-ghost', { onclick: () => modal.close() }, t("ui.keep_scanning")),
         commit
       )
     );
 
-    const modal = openModal({ title: 'Review the basket', content, wide: true });
+    const modal = openModal({ title: t("ui.review_the_basket"), content, wide: true });
   }
 
   render();

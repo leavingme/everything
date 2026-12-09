@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { el } from './dom.js';
 import { openModal, confirmDialog } from './modal.js';
 import { toast } from './toast.js';
@@ -8,28 +9,28 @@ export function openSupplierForm(supplier = null, { onSaved } = {}) {
   let fieldN = 0;
 
   const f = {
-    name: el('input.input', { required: true, maxLength: 120, value: supplier?.name || '', placeholder: 'e.g. Apex Electronics' }),
-    contact: el('input.input', { maxLength: 120, value: supplier?.contact || '', placeholder: 'Contact person' }),
+    name: el('input.input', { required: true, maxLength: 120, value: supplier?.name || '', placeholder: t('suppliers.nameExample') }),
+    contact: el('input.input', { maxLength: 120, value: supplier?.contact || '', placeholder: t('suppliers.contact') }),
     email: el('input.input', { type: 'email', maxLength: 120, value: supplier?.email || '', placeholder: 'orders@example.com' }),
-    phone: el('input.input', { type: 'tel', maxLength: 40, value: supplier?.phone || '', placeholder: '+1 555 0100' }),
+    phone: el('input.input', { type: 'tel', maxLength: 40, value: supplier?.phone || '', placeholder: t('suppliers.phoneExample') }),
     website: el('input.input', { maxLength: 160, value: supplier?.website || '', placeholder: 'example.com' }),
     leadTimeDays: el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: supplier?.leadTimeDays ?? '', placeholder: 'e.g. 5',
+      value: supplier?.leadTimeDays ?? '', placeholder: t('suppliers.leadTimeExample'),
     }),
     minOrder: el('input.input', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
-      value: supplier?.minOrder ?? '', placeholder: 'Optional',
+      value: supplier?.minOrder ?? '', placeholder: t('ui.optional'),
     }),
-    notes: el('textarea.textarea', { maxLength: 500, value: supplier?.notes || '', placeholder: 'Terms, delivery days, who to call' }),
+    notes: el('textarea.textarea', { maxLength: 500, value: supplier?.notes || '', placeholder: t('suppliers.notesExample') }),
   };
 
   /** A positive whole number of days / amount of money, or null. */
   const posIntOrNull = (v) => (Number.isFinite(v) && Math.round(v) > 0 ? Math.round(v) : null);
   const posMoneyOrNull = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null);
 
-  const nameErr = el('p.field-error', { id: 'sup-name-error', hidden: true }, 'A supplier name is required.');
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? 'Save changes' : 'Add supplier');
+  const nameErr = el('p.field-error', { id: 'sup-name-error', hidden: true }, t('suppliers.nameRequired'));
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? t('ui.save_changes') : t('suppliers.add'));
 
   const form = el('form', {
     onsubmit: async (e) => {
@@ -52,28 +53,28 @@ export function openSupplierForm(supplier = null, { onSaved } = {}) {
       try {
         if (isEdit) await store.updateSupplier(supplier.id, data);
         else await store.addSupplier(data);
-        toast(isEdit ? 'Supplier saved' : 'Supplier added');
+        toast(isEdit ? t('suppliers.saved') : t('suppliers.added'));
         modal.close();
         onSaved?.();
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(t('ui.couldnt_save_check_your_connection'), { icon: 'wifiOff' });
       }
     },
   },
-    field('Name', f.name, { error: nameErr, required: true }),
+    field(t('suppliers.name'), f.name, { error: nameErr, required: true }),
     el('div.field-grid', {},
-      field('Contact person', f.contact),
-      field('Phone', f.phone),
-      field('Email', f.email),
-      field('Website', f.website)
+      field(t('suppliers.contact'), f.contact),
+      field(t('suppliers.phone'), f.phone),
+      field(t('suppliers.email'), f.email),
+      field(t('suppliers.website'), f.website)
     ),
     el('div.field-grid', {},
-      field('Lead time (days)', f.leadTimeDays, { hint: 'How long an order usually takes to arrive' }),
-      field('Minimum order', f.minOrder, { hint: `In ${store.settings.currency}; orders below it get flagged` })
+      field(t('suppliers.leadTimeField'), f.leadTimeDays, { hint: t('suppliers.leadTimeHint') }),
+      field(t('suppliers.minimumOrder'), f.minOrder, { hint: t('suppliers.minimumHint', { currency: store.settings.currency }) })
     ),
-    field('Notes', f.notes),
+    field(t('ui.notes'), f.notes),
     submit,
     isEdit && el('button.btn.btn-ghost.btn-block', {
       type: 'button',
@@ -81,23 +82,25 @@ export function openSupplierForm(supplier = null, { onSaved } = {}) {
       onclick: async () => {
         const count = store.products.filter((p) => p.supplierId === supplier.id).length;
         const ok = await confirmDialog({
-          title: 'Delete supplier?',
+          title: t('suppliers.deleteQuestion'),
           message: count
-            ? `"${supplier.name}" is removed. ${count} product${count === 1 ? ' keeps' : 's keep'} existing without a supplier.`
-            : `"${supplier.name}" is removed. This cannot be undone.`,
+            ? t(count === 1 ? 'suppliers.deleteWithProducts_one' : 'suppliers.deleteWithProducts_other', {
+              name: supplier.name, count,
+            })
+            : t('suppliers.deleteMessage', { name: supplier.name }),
         });
         if (!ok) return;
         try {
           await store.deleteSupplier(supplier.id);
-          toast('Supplier deleted', { icon: 'trash' });
+          toast(t('suppliers.deleted'), { icon: 'trash' });
           modal.close();
           onSaved?.();
         } catch (err) {
           console.error(err);
-          toast('Couldn’t delete. Check your connection', { icon: 'wifiOff' });
+          toast(t('ui.couldnt_delete_check_your_connection'), { icon: 'wifiOff' });
         }
       },
-    }, 'Delete supplier')
+    }, t('suppliers.delete'))
   );
 
   /* Unsaved typing must survive a mistap on the scrim. */
@@ -105,7 +108,7 @@ export function openSupplierForm(supplier = null, { onSaved } = {}) {
   const opened = state();
 
   const modal = openModal({
-    title: isEdit ? 'Edit supplier' : 'New supplier',
+    title: isEdit ? t('suppliers.edit') : t('suppliers.new'),
     content: form,
     unsaved: () => state() !== opened,
   });

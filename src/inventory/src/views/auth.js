@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 import { el } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import landingHTML from './landing.html?raw';
@@ -11,8 +12,16 @@ export function authView({ onSignedIn, signal }) {
     slot.innerHTML = icon(slot.dataset.icon, 20, 1.7);
   }
   const buttons = [...view.querySelectorAll('[data-sign-in]')];
-  buttons.forEach((button) => { button.disabled = false; });
+  buttons.forEach((button) => {
+    button.disabled = false;
+    const label = button.firstChild;
+    if (label?.nodeType === Node.TEXT_NODE) {
+      label.textContent = t(button.dataset.signIn || 'auth.openInventory') + ' ';
+      button.lang = language;
+    }
+  });
   const status = view.querySelector('[role="status"]');
+  status.lang = language;
   let pending = false;
 
   const disposeNavigation = initPublicNavigation(view);
@@ -22,19 +31,19 @@ export function authView({ onSignedIn, signal }) {
     const button = event.target.closest('[data-sign-in]');
     if (!button || pending) return;
     if (!globalThis.puter?.auth?.signIn) {
-      status.textContent = 'Couldn’t connect to Puter. Check your connection, then reload this page to sign in.';
+      status.textContent = t('auth.unavailable');
       status.focus();
       return;
     }
     pending = true;
     buttons.forEach((cta) => { cta.disabled = true; });
-    status.textContent = 'Finish signing in in the Puter window…';
+    status.textContent = t('auth.pending');
     try {
       await puter.auth.signIn();
       disposeNavigation();
       await onSignedIn();
     } catch {
-      status.textContent = 'Sign-in wasn’t completed. Please try again and allow the Puter sign-in window if prompted.';
+      status.textContent = t('auth.incomplete');
       status.focus();
     } finally {
       pending = false;

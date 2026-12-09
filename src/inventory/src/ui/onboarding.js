@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * First-run onboarding: one decision (set up / sample data / skip) and
  * one setting (currency for cost values). Gated on an empty dataset;
@@ -91,7 +92,7 @@ export function openOnboarding() {
       el('div.field', {},
         el('div.select-wrap', {},
           el('select.select', {
-            'aria-label': 'Currency',
+            'aria-label': t("ui.currency"),
             onchange: (ev) => { picked = ev.target.value; },
           }, CURRENCIES.map((c) =>
             el('option', { value: c.code, selected: c.code === picked }, `${c.code} - ${c.name}`)))

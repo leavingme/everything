@@ -1,3 +1,4 @@
+import { language, languages, saveLanguage, t } from '../i18n/index.js';
 import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
@@ -14,9 +15,9 @@ import { downloadFile, formatQty, dateStamp, timeAgo } from '../lib/util.js';
 import { DEFAULT_SAFETY_DAYS } from '../lib/demand.js';
 
 const THEMES = [
-  { key: 'system', label: 'System', icon: 'monitor' },
-  { key: 'light', label: 'Light', icon: 'sun' },
-  { key: 'dark', label: 'Dark', icon: 'moon' },
+  { key: 'system', label: t("ui.system"), icon: 'monitor' },
+  { key: 'light', label: t("ui.light"), icon: 'sun' },
+  { key: 'dark', label: t("ui.dark"), icon: 'moon' },
 ];
 
 /**
@@ -47,7 +48,7 @@ async function saveSettings(patch, okMessage = '') {
     return true;
   } catch (err) {
     console.error(err);
-    toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+    toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
     return false;
   }
 }
@@ -57,11 +58,11 @@ export async function confirmSignOut() {
   // changes that haven't reached the cloud yet would go with it.
   const unsynced = pendingWrites();
   const ok = await confirmDialog({
-    title: 'Sign out?',
+    title: t("ui.sign_out_question"),
     message: unsynced
       ? `${unsynced} change${unsynced === 1 ? ' hasn’t' : 's haven’t'} synced to your Puter account yet and will be lost if you sign out now. Everything already synced stays safe.`
       : 'Your inventory stays safe in your Puter account and will be here when you sign back in.',
-    confirmLabel: 'Sign out',
+    confirmLabel: t("ui.sign_out"),
     danger: unsynced > 0,
   });
   if (!ok) return;
@@ -102,21 +103,21 @@ function renderInto(root) {
 
   root.append(el('div.view-head', {},
     el('div', {},
-      el('h1.view-title', {}, 'Settings'),
-      el('p.view-sub', {}, 'Appearance, data, and your account')
+      el('h1.view-title', {}, t("nav.settings")),
+      el('p.view-sub', {}, t('settings.appearanceAccount'))
     )
   ));
 
   root.append(el('section', {},
-    el('h2.section-title', {}, 'Help & resources'),
+    el('h2.section-title', {}, t("ui.help_resources")),
     el('div.row', {},
-      el('a', { href: '/docs/', target: '_blank', rel: 'noopener' }, 'Documentation'),
-      el('a', { href: '/guides/', target: '_blank', rel: 'noopener' }, 'Practical guides')
+      el('a', { href: '/docs/', target: '_blank', rel: 'noopener' }, t("ui.documentation")),
+      el('a', { href: '/guides/', target: '_blank', rel: 'noopener' }, t("ui.practical_guides"))
     )
   ));
 
   /* Appearance */
-  const themeSeg = el('div.segmented', { role: 'group', 'aria-label': 'Theme' },
+  const themeSeg = el('div.segmented', { role: 'group', 'aria-label': t("ui.theme") },
     THEMES.map((t) => el('button', {
       type: 'button',
       html: icon(t.icon, 14, 2),
@@ -144,7 +145,7 @@ function renderInto(root) {
 
   const currencySelect = el('select.select', {
     id: 'set-currency',
-    'aria-label': 'Currency',
+    'aria-label': t("ui.currency"),
     onchange: async () => {
       // Like the theme and threshold rows: a failed save goes back to
       // showing what the account actually holds, not what was picked.
@@ -201,23 +202,40 @@ function renderInto(root) {
     },
   });
 
+  const languageSelect = el('select.select', {
+    id: 'set-language',
+    onchange: () => {
+      if (saveLanguage(languageSelect.value)) {
+        location.reload();
+        return;
+      }
+      languageSelect.value = language;
+      toast(t('settings.languageSaveFailed'), { icon: 'circleAlert' });
+    },
+  }, languages.map(({ id, name }) => el('option', { value: id }, name)));
+  languageSelect.value = language;
+
   root.append(
-    el('h2.section-title', {}, 'Appearance'),
+    el('h2.section-title', {}, t("ui.appearance")),
     el('div.settings-list', {},
       el('div.settings-row.row-stacks', {},
         el('div.grow', {},
-          el('div.title', {}, 'Theme'),
-          el('div.sub', {}, 'System follows your device setting')
+          el('div.title', {}, t("ui.theme")),
+          el('div.sub', {}, t('settings.systemTheme'))
         ),
         themeSeg
+      ),
+      el('div.settings-row.row-stacks', {},
+        el('label.title.grow', { htmlFor: 'set-language' }, t('settings.language')),
+        el('div.select-wrap.settings-control', {}, languageSelect)
       )
     ),
 
-    el('h2.section-title', {}, 'Inventory'),
+    el('h2.section-title', {}, t("nav.inventory")),
     el('div.settings-list', {},
       el('div.settings-row.row-stacks', {},
         el('div.grow', {},
-          el('label.title', { htmlFor: 'set-currency' }, 'Currency'),
+          el('label.title', { htmlFor: 'set-currency' }, t("ui.currency")),
           el('div.sub', {}, 'Used for costs, prices, and stock value')
         ),
         el('div.select-wrap.settings-control', {}, currencySelect)
@@ -249,34 +267,34 @@ function renderInto(root) {
       )
     ),
 
-    el('h2.section-title', {}, 'Data'),
+    el('h2.section-title', {}, t("ui.data")),
     el('div.settings-list', {},
-      settingsButton('fileDown', 'Export products as CSV', exportCount, () => {
+      settingsButton('fileDown', t("ui.export_products_as_csv"), exportCount, () => {
         if (!store.products.length) {
-          toast('Nothing to export yet', { icon: 'info' });
+          toast(t("ui.nothing_to_export_yet"), { icon: 'info' });
           return;
         }
         // Sorted by name like the products view's export, so the same
         // data always produces the same file wherever it's exported from.
         const csv = productsToCSV(sortProducts(store.products, 'name', 1), { locations: store.locations, suppliers: store.suppliers });
         downloadFile(`inventory-${dateStamp()}.csv`, csv);
-        toast('Export downloaded', { icon: 'fileDown' });
+        toast(t("ui.export_downloaded"), { icon: 'fileDown' });
       }),
-      settingsButton('fileUp', 'Import products from CSV', 'Match by SKU to update or add stock', () => openImporter())
+      settingsButton('fileUp', t("ui.import_products_from_csv"), t("ui.match_by_sku_to_update_or_add_stock"), () => openImporter())
     ),
 
-    el('h2.section-title', {}, 'Backup & restore'),
+    el('h2.section-title', {}, t("ui.backup_restore")),
     backupList,
     el('p.small.muted', { style: { margin: '8px 4px 0' } },
       'A backup holds everything a CSV can’t: history, settings, and supplier and location details.'),
 
-    el('h2.section-title', {}, 'Danger zone'),
+    el('h2.section-title', {}, t("ui.danger_zone")),
     el('div.settings-list', {},
-      settingsButton('trash', 'Erase all data', 'Removes every product, location, and supplier', async () => {
+      settingsButton('trash', t("ui.erase_all_data"), 'Removes every product, location, and supplier', async () => {
         const ok = await confirmDialog({
           title: 'Erase everything?',
           message: 'Products, locations, suppliers, and history are cleared from your inventory. A safety snapshot and recovery history stay in your account, so you can restore from this page afterwards.',
-          confirmLabel: 'Erase all data',
+          confirmLabel: t("ui.erase_all_data"),
         });
         if (!ok) return;
         try {
@@ -311,7 +329,7 @@ function renderInto(root) {
     const snap = store.latestSnapshot();
     const snapProducts = snap?.counts?.products || 0;
     append(backupList, [
-      settingsButton('download', 'Download backup', 'One JSON file with everything in this account', async () => {
+      settingsButton('download', t("ui.download_backup"), 'One JSON file with everything in this account', async () => {
         if (!store.hasData) {
           toast('Nothing to back up yet', { icon: 'info' });
           return;
@@ -329,7 +347,7 @@ function renderInto(root) {
         downloadFile(backupFilename(), JSON.stringify(buildBackup(store, Date.now(), archives), null, 2), 'application/json');
         toast('Backup downloaded', { icon: 'download' });
       }),
-      settingsButton('upload', 'Restore from backup', 'Replaces everything with a backup file', () => restoreInput.click()),
+      settingsButton('upload', t("ui.restore_from_backup"), 'Replaces everything with a backup file', () => restoreInput.click()),
       snap && settingsButton('rotateCcw', 'Restore automatic snapshot',
         `${cap(timeAgo(snap.at))}, ${SNAPSHOT_REASONS[snap.reason] || 'saved automatically'}`
           + ` · ${formatQty(snapProducts)} product${snapProducts === 1 ? '' : 's'}`,
@@ -356,7 +374,7 @@ function renderInto(root) {
     const ok = await confirmDialog({
       title: 'Restore this backup?',
       message: `${describeBackup(res.data)}.${made} Everything currently in your account is replaced. A snapshot of it is kept first.`,
-      confirmLabel: 'Restore',
+      confirmLabel: t("ui.restore"),
       danger: false,
     });
     if (!ok) return;
@@ -372,7 +390,7 @@ function renderInto(root) {
     const ok = await confirmDialog({
       title: 'Restore the snapshot?',
       message: `Your data as it was ${timeAgo(snap.at)}, ${SNAPSHOT_REASONS[snap.reason] || 'saved automatically'}: ${describeBackup(data)}. Everything currently in your account is replaced.`,
-      confirmLabel: 'Restore',
+      confirmLabel: t("ui.restore"),
       danger: false,
     });
     if (!ok) return;
@@ -387,28 +405,28 @@ function renderInto(root) {
       location.hash = '#/';
     } catch (err) {
       console.error(err);
-      toast('Couldn’t restore. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_restore_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
   /* Account: inside a Puter app window the platform owns the session, so
      offering sign-out would break the host — hide it there. */
-  const username = store.user?.username;
+  const displayName = store.user?.displayName || t("auth.employee");
   const isPuterApp = typeof puter !== 'undefined' && puter.env === 'app';
   root.append(
-    el('h2.section-title', {}, 'Account'),
+    el('h2.section-title', {}, t("ui.account")),
     el('div.settings-list', {},
       el('div.settings-row.row-stacks', {},
-        el('span.user-avatar', {}, (username || 'P').charAt(0).toUpperCase()),
+        el('span.user-avatar', {}, displayName.charAt(0).toUpperCase()),
         el('div.grow', {},
-          el('div.title', {}, username || 'Puter user'),
-          el('div.sub', {}, isPuterApp ? 'Signed in with Puter' : 'Signed in with Puter cloud storage')
+          el('div.title', {}, displayName),
+          el('div.sub', {}, '使用飞书身份登录')
         ),
-        !isPuterApp && el('button.btn.btn-secondary', { onclick: confirmSignOut }, 'Sign out')
+        !isPuterApp && el('button.btn.btn-secondary', { onclick: confirmSignOut }, t("ui.sign_out"))
       )
     ),
     el('p.small.muted', { style: { margin: '18px 4px' } },
-      'Inventory stores everything in your own Puter account. Powered by ',
+      t("ui.inventory_stores_everything_in_your_own_puter_account_powered_by"),
       el('a', { href: 'https://developer.puter.com', target: '_blank', rel: 'noopener' }, 'Puter'), '.')
   );
 }

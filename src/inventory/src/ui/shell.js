@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { el, clear } from './dom.js';
 import { icon } from './icons.js';
 import { store } from '../lib/store.js';
@@ -33,28 +34,28 @@ import { settingsView, confirmSignOut } from '../views/settings.js';
  * open.
  */
 const ROUTES = [
-  { hash: '#/', label: 'Overview', icon: 'dashboard', view: dashboardView, tab: true },
-  { hash: '#/products', label: 'Products', icon: 'package', view: productsView, tab: true },
-  { hash: '#/takeout', label: 'Take out', icon: 'packageMinus', view: takeoutView },
-  { hash: '#/reorder', label: 'Reorder', icon: 'cart', view: reorderView, tab: true },
-  { hash: '#/stocktake', label: 'Stocktake', icon: 'clipboard', view: stocktakeView },
-  { hash: '#/history', label: 'History', icon: 'history', view: historyView, tab: true },
-  { hash: '#/reports', label: 'Reports', icon: 'chart', view: reportsView },
-  { hash: '#/locations', label: 'Locations', icon: 'pin', view: locationsView },
-  { hash: '#/suppliers', label: 'Suppliers', icon: 'truck', view: suppliersView },
-  { hash: '#/settings', label: 'Settings', icon: 'gear', view: settingsView },
+  { hash: '#/', label: t("nav.overview"), icon: 'dashboard', view: dashboardView, tab: true },
+  { hash: '#/products', label: t("nav.products"), icon: 'package', view: productsView, tab: true },
+  { hash: '#/takeout', label: t("stock.takeOut"), icon: 'packageMinus', view: takeoutView },
+  { hash: '#/reorder', label: t("ui.reorder"), icon: 'cart', view: reorderView, tab: true },
+  { hash: '#/stocktake', label: t("stocktake.title"), icon: 'clipboard', view: stocktakeView },
+  { hash: '#/history', label: t("nav.history"), icon: 'history', view: historyView, tab: true },
+  { hash: '#/reports', label: t("ui.reports"), icon: 'chart', view: reportsView },
+  { hash: '#/locations', label: t("ui.locations"), icon: 'pin', view: locationsView },
+  { hash: '#/suppliers', label: t("ui.suppliers"), icon: 'truck', view: suppliersView },
+  { hash: '#/settings', label: t("nav.settings"), icon: 'gear', view: settingsView },
   /* The app's one deep-linkable object URL: the thing an owner
      bookmarks, and where a scanned code that resolves to a known
      product can land. */
   {
     hash: '#/product',
-    label: 'Product',
+    label: t("ui.product"),
     icon: 'package',
     view: productView,
     detail: true,
     parent: '#/products',
     match: (hash) => !!productIdFromHash(hash),
-    title: () => store.productById(productIdFromHash())?.name || 'Product',
+    title: () => store.productById(productIdFromHash())?.name || t("ui.product"),
   },
 ];
 
@@ -71,13 +72,13 @@ export function mountShell(appRoot) {
     if (!store.settings.sampleData) return;
     sampleBanner.append(el('div.main-inner', {}, el('div.sample-banner', {},
       el('span.sample-banner-ic', { html: icon('sparkle', 14, 2.2) }),
-      el('span.grow', {}, 'Sample data: explore freely, nothing here is yours'),
+      el('span.grow', {}, t("ui.sample_data_explore_freely_nothing_here_is_yours")),
       el('button', {
         onclick: async () => {
           const ok = await confirmDialog({
-            title: 'Start fresh?',
+            title: t("ui.start_fresh_question"),
             message: 'All sample data is removed and you set up your own inventory from scratch.',
-            confirmLabel: 'Wipe sample data',
+            confirmLabel: t("ui.wipe_sample_data"),
           });
           if (!ok) return;
           try {
@@ -89,7 +90,7 @@ export function mountShell(appRoot) {
           }
           openOnboarding();
         },
-      }, 'Start fresh')
+      }, t("ui.start_fresh"))
     )));
   }
   store.addEventListener('change', renderSampleBanner);
@@ -111,15 +112,15 @@ export function mountShell(appRoot) {
   function navBadge(route) {
     if (route.hash === '#/stocktake') {
       if (!store.stocktake) return null;
-      const label = 'Count in progress';
+      const label = t("ui.count_in_progress");
       return el('span.nav-badge', { role: 'img', 'aria-label': label, title: label }, '…');
     }
     if (route.hash === '#/takeout') {
       const n = store.takeout?.lines.length || 0;
       if (!store.takeout) return null;
       const label = n
-        ? `${n} line${n === 1 ? '' : 's'} in the basket`
-        : 'Basket started, nothing in it yet';
+        ? t(n === 1 ? 'takeout.inBasket_one' : 'takeout.inBasket_other', { count: n })
+        : t("ui.basket_started_nothing_in_it_yet");
       return el('span.nav-badge', { role: 'img', 'aria-label': label, title: label },
         n ? (n > 99 ? '99+' : String(n)) : '…');
     }
@@ -141,21 +142,21 @@ export function mountShell(appRoot) {
   }
 
   /* Sidebar (desktop) */
-  const username = store.user?.username || 'Puter user';
+  const displayName = store.user?.displayName || t("auth.employee");
   const isPuterApp = typeof puter !== 'undefined' && puter.env === 'app';
   const sidebarNav = el('div', { style: { display: 'contents' } });
   const isMac = /Mac|iP/.test(navigator.platform || '');
-  const sidebar = el('nav.sidebar', { 'aria-label': 'Main navigation' },
+  const sidebar = el('nav.sidebar', { 'aria-label': t("ui.main_navigation") },
     el('div.brand', {},
       el('img', { src: './icon-192.png', width: 30, height: 30, alt: '' }),
-      'Inventory'
+      t("nav.inventory")
     ),
     el('button.sidebar-search', {
       type: 'button',
       html: icon('search', 16, 2),
       onclick: () => openPalette(),
     },
-      el('span.grow', {}, 'Search'),
+      el('span.grow', {}, t("ui.search")),
       el('kbd', {}, isMac ? '⌘K' : 'Ctrl K')
     ),
     sidebarNav,
@@ -163,21 +164,21 @@ export function mountShell(appRoot) {
     el('button.btn.btn-primary.sidebar-add', {
       html: icon('plus', 17, 2.2),
       onclick: () => openProductForm(),
-    }, ' New product'),
+    }, " " + t("ui.new_product")),
     el('div.sidebar-user', {},
-      el('span.user-avatar', {}, username.charAt(0).toUpperCase()),
-      el('span.name', { title: username }, username),
+      el('span.user-avatar', {}, displayName.charAt(0).toUpperCase()),
+      el('span.name', { title: displayName }, displayName),
       !isPuterApp && el('button.icon-btn', {
         html: icon('logout', 18, 2),
-        'aria-label': 'Sign out',
-        title: 'Sign out',
+        'aria-label': t("ui.sign_out"),
+        title: t("ui.sign_out"),
         onclick: confirmSignOut,
       })
     )
   );
 
   /* Tab bar (mobile) */
-  const tabbar = el('nav.tabbar', { 'aria-label': 'Main navigation' });
+  const tabbar = el('nav.tabbar', { 'aria-label': t("ui.main_navigation") });
 
   function renderNav() {
     const active = navRouteFor(routeFor(location.hash));
@@ -205,7 +206,7 @@ export function mountShell(appRoot) {
       html: icon('search', 22, 1.8),
       'aria-haspopup': 'dialog',
       onclick: () => openPalette(),
-    }, el('span', {}, 'Search')));
+    }, el('span', {}, t("ui.search"))));
     const overflow = ROUTES.filter((r) => !r.tab && !r.detail);
     if (!overflow.length) return;
     const inMore = overflow.includes(active);
@@ -215,7 +216,7 @@ export function mountShell(appRoot) {
       html: icon('more', 22, 1.8),
       'aria-haspopup': 'dialog',
       onclick: () => openMoreSheet(overflow, active),
-    }, el('span', {}, 'More')));
+    }, el('span', {}, t("ui.more"))));
   }
 
   /* Mobile overflow: the routes the tab bar has no room for. */
@@ -230,7 +231,7 @@ export function mountShell(appRoot) {
       navBadge(r),
       el('span', { html: icon('chevR', 18), style: { color: 'var(--ink-3)' } })
     )));
-    const modal = openModal({ title: 'More', content });
+    const modal = openModal({ title: t("ui.more"), content });
   }
 
   function renderRoute({ moveFocus = false } = {}) {
@@ -240,7 +241,7 @@ export function mountShell(appRoot) {
        the user is; the Overview keeps the app's plain name, and a detail
        page names the object it is showing. */
     const label = route.title ? route.title(location.hash) : route.label;
-    document.title = route.hash === '#/' ? 'Inventory' : `${label} | Inventory`;
+    document.title = route.hash === '#/' ? t("nav.inventory") : `${label} | ${t("nav.inventory")}`;
     currentView?.destroy?.();
     clear(viewWrap);
     currentView = route.view();
@@ -256,7 +257,7 @@ export function mountShell(appRoot) {
 
   const fab = el('button.fab', {
     html: icon('plus', 26, 2.2),
-    'aria-label': 'Add product',
+    'aria-label': t("ui.add_product"),
     onclick: () => openProductForm(),
   });
 

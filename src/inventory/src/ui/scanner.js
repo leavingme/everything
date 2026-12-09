@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Barcode scanning.
  *
@@ -47,7 +48,7 @@ export function openScanner({
   const manual = el('input.input', {
     ...CODE_FIELD,
     placeholder: 'e.g. 5901234123457',
-    'aria-label': 'Barcode',
+    'aria-label': t("ui.barcode"),
     autocomplete: 'off',
     // A hardware scanner types straight in here and presses Enter.
     onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); submitManual(); } },

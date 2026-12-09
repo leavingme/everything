@@ -340,11 +340,12 @@ export function logReach(entries) {
 /* ---------- Breakdowns ---------- */
 
 /** Stock value grouped by category, biggest first. */
-export function valueByCategory(products) {
+export function valueByCategory(products, uncategorizedLabel = 'Uncategorized') {
   const groups = new Map();
   for (const p of activeProducts(products)) {
     const key = p.category || 'Uncategorized';
-    const row = groups.get(key) || { label: key, value: 0, units: 0, products: 0 };
+    const row = groups.get(key) || { label: p.category || uncategorizedLabel, value: 0, units: 0, products: 0 };
+    if (p.category) row.label = p.category;
     row.value += (Number(p.quantity) || 0) * (Number(p.cost) || 0);
     if (isCountUnit(p.unit)) row.units += Number(p.quantity) || 0;
     row.products++;
@@ -361,7 +362,7 @@ export function valueByCategory(products) {
  * say — still counts somewhere instead of vanishing from a report about
  * where the money is.
  */
-export function valueByLocation(products, locations = []) {
+export function valueByLocation(products, locations = [], unassignedLabel = UNASSIGNED_LABEL) {
   const names = new Map(locations.map((l) => [l.id, l.name]));
   const groups = new Map();
   for (const p of activeProducts(products)) {
@@ -371,7 +372,7 @@ export function valueByLocation(products, locations = []) {
     for (const [id, qty] of stockEntries(p)) {
       if (qty <= 0) continue;
       const key = names.has(id) ? id : UNASSIGNED_LABEL;
-      const row = groups.get(key) || { label: names.get(id) || UNASSIGNED_LABEL, value: 0, units: 0, products: 0 };
+      const row = groups.get(key) || { label: names.get(id) || unassignedLabel, value: 0, units: 0, products: 0 };
       row.value += qty * (Number(p.cost) || 0);
       if (isCountUnit(p.unit)) row.units += qty;
       if (!counted.has(key)) { row.products++; counted.add(key); }

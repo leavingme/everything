@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 /**
  * Receive a purchase order line by line. Every line still due is listed
  * with an editable arrived quantity, prefilled with the outstanding
@@ -12,8 +13,9 @@ import { openModal } from './modal.js';
 import { toast } from './toast.js';
 import { store } from '../lib/store.js';
 import { lineRemaining } from '../lib/reorder.js';
-import { isCountUnit, roundQty, formatQtyIn, unitLabel } from '../lib/units.js';
+import { isCountUnit, roundQty } from '../lib/units.js';
 import { formatMoney } from '../lib/util.js';
+import { countedText, orderQty, orderUnit } from './order-copy.js';
 
 export function openReceiveForm(orderId, { onSaved } = {}) {
   const order = store.orderById(orderId);
@@ -40,7 +42,7 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
       step: counted ? 1 : 'any',
       inputmode: counted ? 'numeric' : 'decimal',
       value: String(remaining),
-      'aria-label': `Arrived quantity for ${line.name}`,
+      'aria-label': t('purchase.arrivedFor', { name: line.name }),
       oninput: update,
     });
     inputs.set(line.productId, input);
@@ -52,8 +54,8 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
     const cost = el('input.input.order-qty', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
       value: line.price === null || line.price === undefined ? '' : String(line.price),
-      placeholder: 'Cost',
-      'aria-label': `Cost per ${unitLabel(line.unit, 1)} of ${line.name}`,
+      placeholder: t("ui.cost"),
+      'aria-label': t('purchase.costFor', { unit: orderUnit(line.unit, 1), name: line.name }),
       oninput: update,
     });
     costs.set(line.productId, cost);
@@ -63,16 +65,16 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
       el('div.grow', {},
         el('div.cell-main', {}, line.name),
         el('div.cell-sub', {}, [
-          `${formatQtyIn(line.qty, line.unit)} ${unitLabel(line.unit, line.qty)} ordered`,
-          already ? `${formatQtyIn(already, line.unit)} already received` : null,
+          t('purchase.qtyOrdered', { quantity: orderQty(line.qty, line.unit) }),
+          already ? t('purchase.qtyAlreadyReceived', { quantity: orderQty(already, line.unit) }) : null,
           line.price !== null && line.price !== undefined
-            ? `ordered at ${formatMoney(line.price, store.settings.currency)}`
+            ? t('purchase.atPrice', { price: formatMoney(line.price, store.settings.currency) })
             : null,
           line.code || line.sku,
         ].filter(Boolean).join(' · '))
       ),
-      el('div.order-qty-wrap', {}, input, el('span.small.muted', {}, unitLabel(line.unit, remaining))),
-      el('div.order-qty-wrap', {}, cost, el('span.small.muted', {}, 'each'))
+      el('div.order-qty-wrap', {}, input, el('span.small.muted', {}, orderUnit(line.unit, remaining))),
+      el('div.order-qty-wrap', {}, cost, el('span.small.muted', {}, t('purchase.perUnit')))
     );
   }
 
@@ -95,12 +97,12 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
   }
 
   const summary = el('p.hint', { 'aria-live': 'polite' });
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Receive');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("stock.receive"));
 
   function update() {
     if (!due.length) {
       submit.disabled = true;
-      summary.textContent = 'Nothing here can be received anymore.';
+      summary.textContent = t('purchase.nothingToReceive');
       return;
     }
     const list = entered();
@@ -111,10 +113,10 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
     }).length;
     submit.disabled = !list.length;
     summary.textContent = !list.length
-      ? 'Enter what actually arrived; a line left at 0 stays on order.'
+      ? t('purchase.enterActual')
       : shortLines
-        ? `${shortLines} line${shortLines === 1 ? '' : 's'} short. The order stays open for the rest.`
-        : 'Everything still due arrives; the order is complete.';
+        ? t(shortLines === 1 ? 'purchase.short_one' : 'purchase.short_other', { count: shortLines })
+        : t('purchase.complete');
   }
 
   const form = el('form', {
@@ -127,8 +129,8 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
         const n = await store.receiveOrderLines(order.id, list);
         const done = store.orderById(order.id)?.status === 'received';
         toast(done
-          ? `${order.reference} received in full`
-          : `Received ${n} line${n === 1 ? '' : 's'}; the rest stays on order`, { icon: 'packagePlus' });
+          ? t('purchase.receivedAll', { reference: order.reference })
+          : t(n === 1 ? 'purchase.receivedSome_one' : 'purchase.receivedSome_other', { count: n }), { icon: 'packagePlus' });
         modal.close();
         onSaved?.();
       } catch (err) {
@@ -137,19 +139,21 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
           modal.close();
           onSaved?.();
         } else submit.disabled = false;
-        toast(err.message || 'Couldn’t receive. Check your connection', { icon: 'wifiOff' });
+        toast(err?.message === 'Order not found'
+          ? t('purchase.orderMissing')
+          : (language === 'en' && err?.message) || t('ui.couldnt_receive_check_your_connection'), { icon: 'wifiOff' });
       }
     },
   },
     el('p.confirm-message', { style: { marginBottom: '12px' } },
-      'Each amount is added to stock at its usual location and noted as ',
+      t('purchase.receiptLocation'),
       el('strong', {}, order.reference),
-      '. Adjust a line down if the delivery came short, or its cost if the invoice says otherwise.'
+      t('purchase.receiptAdjust')
     ),
     el('div.order-lines', { style: { marginBottom: '10px' } }, due.map(lineRow)),
     gone.length
       ? el('p.small.muted', { style: { margin: '0 0 10px' } },
-        `${gone.length} line${gone.length === 1 ? ' is' : 's are'} no longer in the products list and can’t be received.`)
+        countedText('purchase.deleted', gone.length))
       : null,
     summary,
     submit
@@ -157,7 +161,7 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
 
   update();
   const modal = openModal({
-    title: `Receive ${order.reference}`,
+    title: t('purchase.receiveTitle', { reference: order.reference }),
     content: form,
     unsaved: () => due.some(({ line }) => inputs.get(line.productId).value !== prefills.get(line.productId)
       || costs.get(line.productId).value !== prefills.get(`${line.productId}:cost`)),

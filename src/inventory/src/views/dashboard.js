@@ -1,10 +1,12 @@
+import { t } from '../i18n/index.js';
 import { el, clear } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
 import { inventoryStats, alertProducts, STATUS_LABELS } from '../lib/inventory.js';
 import { stocktakeProgress } from '../lib/stocktake.js';
 import { expiringProducts, lotDateLabel } from '../lib/lots.js';
-import { activityLabel, kindIcon } from '../lib/activity.js';
+import { kindIcon } from '../lib/activity.js';
+import { displayActivity } from '../ui/activity.js';
 import { EACH, formatQtyIn, qtyWithUnit, unitLabel } from '../lib/units.js';
 import { productThumb, resetLazyThumbs } from '../ui/photo.js';
 import { onOrderQty, reorderAlerts } from '../lib/reorder.js';
@@ -43,7 +45,7 @@ function renderInto(root) {
 
   root.append(el('div.view-head', {},
     el('div', {},
-      el('h1.view-title', {}, 'Overview'),
+      el('h1.view-title', {}, t("nav.overview")),
       el('p.view-sub', {}, greeting())
     )
   ));
@@ -56,11 +58,11 @@ function renderInto(root) {
     root.append(el('div.card', { style: { marginBottom: '16px' } }, el('div.row.row-stacks', {},
       el('span.item-ic.accent', { html: icon('packageMinus', 18) }),
       el('div.grow', {},
-        el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, 'Take-out in progress'),
+        el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, t("ui.take_out_in_progress")),
         el('div.small.muted', {},
           `${lines} line${lines === 1 ? '' : 's'} in the basket · started ${timeAgo(store.takeout.startedAt)}`)
       ),
-      el('a.btn.btn-primary', { href: '#/takeout' }, 'Resume')
+      el('a.btn.btn-primary', { href: '#/takeout' }, t("ui.resume"))
     )));
   }
 
@@ -70,32 +72,32 @@ function renderInto(root) {
     root.append(el('div.card', { style: { marginBottom: '16px' } }, el('div.row.row-stacks', {},
       el('span.item-ic.accent', { html: icon('clipboard', 18) }),
       el('div.grow', {},
-        el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, 'Stocktake in progress'),
+        el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, t("ui.stocktake_in_progress")),
         el('div.small.muted', {},
           `${store.stocktake.scope.label} · ${formatQty(progress.counted)} of ${formatQty(progress.total)} counted · started ${timeAgo(store.stocktake.startedAt)}`)
       ),
-      el('a.btn.btn-primary', { href: '#/stocktake' }, 'Resume')
+      el('a.btn.btn-primary', { href: '#/stocktake' }, t("ui.resume"))
     )));
   }
 
   /* Stat tiles */
   root.append(el('div.stat-grid', {},
-    stat('package', 'Products', formatQty(stats.products),
+    stat('package', t("nav.products"), formatQty(stats.products),
       `${formatQty(stats.units)} ${unitLabel(EACH, stats.units)} on hand${stats.measured ? ` · ${formatQty(stats.measured)} measured` : ''}`),
-    stat('boxes', 'Stock value', formatMoney(stats.value, s.currency), 'At purchase cost'),
-    stat('alert', 'Low stock', formatQty(stats.low), stats.low ? 'At or below threshold' : 'All above thresholds', stats.low ? 'attention' : ''),
-    stat('circleAlert', 'Out of stock', formatQty(stats.out), stats.out ? 'Restock needed' : 'Nothing missing', stats.out ? 'critical' : '')
+    stat('boxes', t("ui.stock_value"), formatMoney(stats.value, s.currency), t("ui.at_purchase_cost")),
+    stat('alert', t("ui.low_stock"), formatQty(stats.low), stats.low ? 'At or below threshold' : 'All above thresholds', stats.low ? 'attention' : ''),
+    stat('circleAlert', t("ui.out_of_stock"), formatQty(stats.out), stats.out ? 'Restock needed' : 'Nothing missing', stats.out ? 'critical' : '')
   ));
 
   /* Getting started (empty state) */
   if (!store.products.length) {
     root.append(
-      el('h2.section-title', {}, 'Get started'),
+      el('h2.section-title', {}, t("ui.get_started")),
       el('div.item-list', {},
-        starterRow('plus', 'Add your first product', 'Name, SKU, cost, and where it lives', () => openProductForm()),
-        starterRow('fileUp', 'Import a CSV', 'Bring an existing sheet; columns are detected automatically', () => openImporter()),
-        starterRow('pin', 'Create locations', 'Warehouse, storefront, shelf, or bin', () => openLocationForm()),
-        starterRow('truck', 'Add suppliers', 'Keep contacts and order notes at hand', () => openSupplierForm())
+        starterRow('plus', t("ui.add_your_first_product"), 'Name, SKU, cost, and where it lives', () => openProductForm()),
+        starterRow('fileUp', t("ui.import_a_csv"), 'Bring an existing sheet; columns are detected automatically', () => openImporter()),
+        starterRow('pin', t("ui.create_locations"), 'Warehouse, storefront, shelf, or bin', () => openLocationForm()),
+        starterRow('truck', t("ui.add_suppliers"), 'Keep contacts and order notes at hand', () => openSupplierForm())
       )
     );
     return;
@@ -118,13 +120,13 @@ function renderInto(root) {
           shortTotals.buyRows ? `${formatQty(shortTotals.buyRows)} need buying` : null,
         ].filter(Boolean).join(' · '))
       ),
-      el('a.btn.btn-secondary', { href: '#/locations' }, 'Replenish')
+      el('a.btn.btn-secondary', { href: '#/locations' }, t("ui.replenish"))
     )));
   }
 
   /* Low-stock alerts */
   root.append(el('h2.section-title', {},
-    'Needs attention',
+    t("ui.needs_attention"),
     alerts.length ? el('span.badge.low', {}, String(alerts.length)) : null
   ));
   if (!alerts.length) {
@@ -132,7 +134,7 @@ function renderInto(root) {
       el('div.row', {},
         el('span.item-ic.ok', { html: icon('check', 19) }),
         el('div.grow', {},
-          el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, 'All stocked up'),
+          el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, t("ui.all_stocked_up")),
           el('div.small.muted', {}, 'No products are at or below their low-stock threshold.')
         )
       )
@@ -171,12 +173,12 @@ function renderInto(root) {
           ),
           el('span.alert-row-qty', {}, `${qtyWithUnit(p.quantity, p.unit)} left`),
           covered
-            ? el('span.badge.ordered', { title: 'An open order covers this' }, 'Ordered')
+            ? el('span.badge.ordered', { title: t("ui.an_open_order_covers_this") }, t("ui.ordered"))
             : el('button.btn.btn-secondary', {
               style: { padding: '6px 12px', fontSize: '13px' },
               'aria-label': `Restock ${p.name}`,
               onclick: () => openStockForm(p.id, { mode: 'add' }),
-            }, 'Restock')
+            }, t("ui.restock"))
         );
       }),
       alerts.length > 6 && el('a.item-row', { href: '#/reorder', style: { justifyContent: 'center', color: 'var(--accent-text)', fontWeight: 600, fontSize: '13.5px' } },
@@ -188,7 +190,7 @@ function renderInto(root) {
   const expiring = expiringProducts(store.products, { days: 30 });
   if (expiring.length) {
     root.append(el('h2.section-title', {},
-      'Expiring soon',
+      t("ui.expiring_soon"),
       el('span.badge.low', {}, String(expiring.length))
     ));
     root.append(el('div.item-list', {},
@@ -216,9 +218,9 @@ function renderInto(root) {
   }
 
   /* Recent activity */
-  root.append(el('h2.section-title', {}, 'Recent activity'));
+  root.append(el('h2.section-title', {}, t("ui.recent_activity")));
   if (!store.activity.length) {
-    root.append(el('div.card', {}, el('p.small.muted', {}, 'Stock changes will appear here.')));
+    root.append(el('div.card', {}, el('p.small.muted', {}, t("ui.stock_changes_will_appear_here"))));
   } else {
     root.append(el('div.item-list', {},
       store.activity.slice(0, 8).map((a) => {
@@ -228,7 +230,7 @@ function renderInto(root) {
           el('span.item-ic', { html: icon(kindIcon(a.kind), 17) }),
           el('div.grow', {},
             el('div.title', {}, a.name),
-            el('div.sub', {}, [activityLabel(a), a.note].filter(Boolean).join(' · '))
+            el('div.sub', {}, [displayActivity(a), a.note].filter(Boolean).join(' · '))
           ),
           a.delta ? el('span.activity-delta', { className: `activity-delta ${a.delta > 0 ? 'pos' : 'neg'}` },
             `${a.delta > 0 ? '+' : ''}${formatQtyIn(a.delta, a.unit)}`) : null,
@@ -236,7 +238,7 @@ function renderInto(root) {
         );
       }),
       el('a.item-row', { href: '#/history', style: { justifyContent: 'center', color: 'var(--accent-text)', fontWeight: 600, fontSize: '13.5px' } },
-        'View all history')
+        t("ui.view_all_history"))
     ));
   }
 }

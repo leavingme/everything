@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { el } from './dom.js';
 import { openModal, confirmDialog } from './modal.js';
 import { toast } from './toast.js';
@@ -12,7 +13,7 @@ export function openLocationForm(location = null, { onSaved } = {}) {
   const noteInput = el('input.input', { id: 'loc-note', maxLength: 200, value: location?.note || '', placeholder: 'e.g. Aisle-bin coded, A3-12' });
   const nameErr = el('p.field-error', { id: 'loc-name-error', hidden: true }, 'A location name is required.');
   nameInput.setAttribute('aria-describedby', nameErr.id);
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? 'Save changes' : 'Add location');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? t("ui.save_changes") : t("ui.add_location"));
 
   const form = el('form', {
     onsubmit: async (e) => {
@@ -31,15 +32,15 @@ export function openLocationForm(location = null, { onSaved } = {}) {
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
       }
     },
   },
     el('div.field', {},
-      el('label', { htmlFor: 'loc-name' }, 'Name', el('span', { 'aria-hidden': 'true' }, ' *')),
+      el('label', { htmlFor: 'loc-name' }, t("ui.name"), el('span', { 'aria-hidden': 'true' }, ' *')),
       nameInput, nameErr),
     el('div.field', {},
-      el('label', { htmlFor: 'loc-note' }, 'Note'),
+      el('label', { htmlFor: 'loc-note' }, t("ui.note")),
       noteInput),
     submit,
     isEdit && el('button.btn.btn-ghost.btn-block', {
@@ -83,7 +84,7 @@ export function openLocationForm(location = null, { onSaved } = {}) {
           onSaved?.();
         } catch (err) {
           console.error(err);
-          toast('Couldn’t delete. Check your connection', { icon: 'wifiOff' });
+          toast(t("ui.couldnt_delete_check_your_connection"), { icon: 'wifiOff' });
         }
       },
     }, 'Delete location')

@@ -85,12 +85,7 @@ ${notFound || !SITE_URL ? '' : `<link rel="canonical" href="${escapeHTML(url)}" 
 <meta name="twitter:card" content="summary" /><meta name="twitter:title" content="${escapeHTML(title)}" /><meta name="twitter:description" content="${escapeHTML(description)}" />
 <meta name="theme-color" content="#fdfdfd" /><link rel="icon" href="/favicon.ico" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" /><link rel="stylesheet" href="${css}" />
 ${graph.length && SITE_URL ? `<script type="application/ld+json">${json({ '@context': 'https://schema.org', '@graph': graph })}</script>` : ''}
-<!-- Privacy-friendly analytics by Plausible -->
-<script async src="https://plausible.io/js/pa-2yMvoQPYNHnCQ4VVrJlNU.js"></script>
-<script>
-  window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
-  plausible.init()
-</script>
+
 <script>document.documentElement.classList.add('js');</script><script type="module" src="${js}"></script></head>
 <body class="site-body"><div class="landing site-public" id="landing-top"><a class="lp-skip" href="#site-main">Skip to content</a>${header}${notFound ? `<main id="site-main" class="site-not-found lp-wrap"><p class="lp-eyebrow">404 · Page not found</p><h1>Let’s find the right page.</h1><p>This address does not match a page in the library.</p><div class="lp-actions"><a class="lp-button" href="/docs/">Browse documentation</a><a class="lp-text-link" href="/guides/">Read the guides →</a></div></main>` : article ? articleBody(article) : hub(collection)}${footer}</div></body></html>`;
 }

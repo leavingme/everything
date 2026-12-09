@@ -1,3 +1,4 @@
+import { language, t } from './i18n/index.js';
 import './styles/index.css';
 import { el } from './ui/dom.js';
 import { icon } from './ui/icons.js';
@@ -23,7 +24,7 @@ function showError(title, message, onRetry) {
     el('div.empty-icon', { html: icon('wifiOff', 30) }),
     el('h1.auth-title', { style: { fontSize: '22px' } }, title),
     el('p.auth-sub', {}, message),
-    el('button.btn.btn-primary.auth-cta', { onclick: onRetry }, 'Try again')
+    el('button.btn.btn-primary.auth-cta', { onclick: onRetry }, t("ui.try_again"))
   ));
 }
 
@@ -48,12 +49,13 @@ async function start() {
 }
 
 async function boot() {
+  document.documentElement.lang = language;
   landingLifecycle.abort();
   landing = null;
   if (location.hash && !location.hash.startsWith('#/')) {
     history.replaceState(null, '', location.pathname + location.search);
   }
-  appRoot.replaceChildren(el('div.boot-splash', { role: 'status', 'aria-label': 'Loading Inventory' },
+  appRoot.replaceChildren(el('div.boot-splash', { role: 'status', 'aria-label': t("ui.loading_inventory") },
     el('img.boot-mark', { src: './icon-192.png', width: 56, height: 56, alt: '' })));
   window.scrollTo(0, 0);
   try {
@@ -66,10 +68,10 @@ async function boot() {
     await store.init();
   } catch (err) {
     console.error(err);
-    showError('Couldn’t load your inventory', err.recovery ? err.message : 'Something went wrong talking to your Puter cloud. Check your connection and try again.', () => location.reload());
+    showError(t("ui.couldnt_load_your_inventory"), err.recovery ? err.message : t("ui.something_went_wrong_talking_to_your_puter_cloud_check_your_connection_and"), () => location.reload());
     if (err.recovery) appRoot.firstElementChild.append(el('button.btn', { onclick: () =>
       downloadFile('inventory-recovery.json', JSON.stringify(err.recovery, null, 2), 'application/json'),
-    }, 'Download recovery data'));
+    }, t("ui.download_recovery_data")));
     return;
   }
 

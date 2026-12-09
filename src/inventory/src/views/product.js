@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * One product, read first: `#/product/<id>`.
  *
@@ -29,7 +30,8 @@ import {
 import { openBuildForm } from '../ui/buildform.js';
 import { openVariantForm, openFamilyForm } from '../ui/familyform.js';
 import { movementSeries, salesRows, salesTotals, marginFor } from '../lib/reports.js';
-import { activityLabel, kindIcon, kindLabel } from '../lib/activity.js';
+import { kindIcon } from '../lib/activity.js';
+import { displayActivity, displayKind } from '../ui/activity.js';
 import { formatQtyIn, unitLabel, qtyWithUnit, packSizeOf, packLabel, qtyValue } from '../lib/units.js';
 import { formatMoney, timeAgo, round2 } from '../lib/util.js';
 import { lineChart } from '../ui/chart.js';
@@ -85,14 +87,14 @@ export function productView() {
       // than showing an empty page.
       append(root, [
         el('div.view-head', {}, el('div', {},
-          el('h1.view-title', {}, 'Product not found'),
-          el('p.view-sub', {}, 'It may have been deleted.')
+          el('h1.view-title', {}, t("ui.product_not_found")),
+          el('p.view-sub', {}, t("ui.it_may_have_been_deleted"))
         )),
         el('div.card', {}, el('div.empty', {},
           el('div.empty-icon', { html: icon('package', 26) }),
-          el('h3', {}, 'Nothing here'),
-          el('p', {}, 'This product isn’t in the account any more.'),
-          el('a.btn.btn-primary', { href: '#/products' }, 'Back to products')
+          el('h3', {}, t("ui.nothing_here")),
+          el('p', {}, t("ui.this_product_isnt_in_the_account_any_more")),
+          el('a.btn.btn-primary', { href: '#/products' }, t("ui.back_to_products"))
         )),
       ]);
       return;
@@ -113,7 +115,7 @@ export function productView() {
     const urgent = runningOut(p, { perDay, leadTimeDays, safetyDays: store.settings.safetyDays });
 
     append(root, [
-      el('a.back-link', { href: '#/products' }, el('span', { html: icon('chevL', 16, 2.2) }), ' Products'),
+      el('a.back-link', { href: '#/products' }, el('span', { html: icon('chevL', 16, 2.2) }), " " + t("nav.products")),
       header(p, status, urgent),
       tiles(p, { money, onOrder, perDay, cover, urgent }),
       familyCard(p),
@@ -126,7 +128,7 @@ export function productView() {
       movementCard(p, { money, perDay, cover, demand }),
       activityCard(p),
       p.notes ? el('div.card', {},
-        el('h3.report-title', {}, 'Notes'),
+        el('h3.report-title', {}, t("ui.notes")),
         el('p.small', { style: { marginTop: '6px', whiteSpace: 'pre-wrap' } }, p.notes)
       ) : null,
     ]);
@@ -152,8 +154,8 @@ export function productView() {
           ].filter(Boolean).flatMap((part, i) => (i ? [' · ', part] : [part]))),
           el('div.product-hero-badges', {},
             el('span.badge', { className: `badge ${status}` }, STATUS_LABELS[status]),
-            urgent && status === 'ok' ? el('span.badge.low', {}, 'Running out') : null,
-            p.trackExpiry ? el('span.badge', {}, 'Expiry tracked') : null
+            urgent && status === 'ok' ? el('span.badge.low', {}, t("ui.running_out")) : null,
+            p.trackExpiry ? el('span.badge', {}, t("ui.expiry_tracked")) : null
           )
         )
       ),
@@ -161,7 +163,7 @@ export function productView() {
         el('button.btn.btn-primary', {
           type: 'button', html: icon('packagePlus', 16, 2),
           onclick: () => openStockForm(p.id),
-        }, ' Adjust stock'),
+        }, " " + t("ui.adjust_stock")),
         kitMode(p) === 'build'
           ? el('button.btn.btn-secondary', {
             type: 'button', html: icon('boxes', 16, 2),
@@ -171,7 +173,7 @@ export function productView() {
         el('button.btn.btn-secondary', {
           type: 'button', html: icon('pencil', 16, 2),
           onclick: () => openProductForm(p),
-        }, ' Edit'),
+        }, " " + t("ui.edit")),
         el('button.btn.btn-secondary', {
           type: 'button', html: icon('barcode', 16, 2),
           onclick: () => openLabelForm([p.id]),
@@ -188,11 +190,11 @@ export function productView() {
           type: 'button',
           html: icon(p.archived ? 'archiveRestore' : 'archive', 16, 2),
           onclick: () => archiveOrRestore(p),
-        }, p.archived ? ' Restore' : ' Archive')
+        }, p.archived ? " " + t("ui.restore") : " " + t("ui.archive"))
       ),
       p.archived
         ? el('p.form-banner', { html: icon('archive', 15, 2) },
-          el('span', {}, 'Archived: out of the products list, the totals, and the alerts. Its SKU stays reserved.'))
+          el('span', {}, t("ui.archived_out_of_the_products_list_the_totals_and_the_alerts_its_detail")))
         : null
     );
   }
@@ -200,21 +202,21 @@ export function productView() {
   async function archiveOrRestore(p) {
     if (!p.archived) {
       const ok = await confirmDialog({
-        title: 'Archive product?',
+        title: t("ui.archive_product_question"),
         message: `"${p.name}" leaves the products list, totals, and alerts, but keeps its details, threshold, SKU, and history. You can restore it anytime.`,
-        confirmLabel: 'Archive',
+        confirmLabel: t("ui.archive"),
         danger: false,
       });
       if (!ok) return;
     }
     try {
       await store.setArchived(p.id, !p.archived);
-      toast(p.archived ? 'Product restored' : 'Product archived', {
+      toast(p.archived ? t("ui.product_restored") : t("ui.product_archived"), {
         icon: p.archived ? 'archiveRestore' : 'archive',
       });
     } catch (err) {
       console.error(err);
-      toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+      toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
     }
   }
 
@@ -232,27 +234,27 @@ export function productView() {
           limit?.product ? `${limit.product.name} runs out first` : 'From its components',
           can <= 0 ? 'critical' : ''),
         tile('package', 'Components', String(componentRows(p, store.products).length), 'It holds no stock of its own'),
-        tile('percent', 'Margin',
+        tile('percent', t("ui.margin"),
           margin === null ? '–' : `${margin}%`,
-          p.price ? `${money(p.price)} price, ${money(kitUnitCost(p, store.products))} of components` : 'No selling price set',
+          p.price ? `${money(p.price)} price, ${money(kitUnitCost(p, store.products))} of components` : t("ui.no_selling_price_set"),
           margin !== null && margin < 0 ? 'critical' : ''),
-        tile('chart', 'Cover',
+        tile('chart', t("ui.cover"),
           cover === null ? '–' : `${cover >= 10 ? Math.round(cover) : cover}d`,
           perDay ? rateLabel(perDay, p.unit) : 'Nothing has sold recently')
       );
     }
     return el('div.stat-grid', {},
-      tile('package', 'On hand', formatQtyIn(p.quantity, p.unit), [
+      tile('package', t("ui.on_hand"), formatQtyIn(p.quantity, p.unit), [
         unitLabel(p.unit, p.quantity),
         onOrder ? `${formatQtyIn(onOrder, p.unit)} on order` : null,
       ].filter(Boolean).join(' · '), p.quantity <= 0 ? 'critical' : ''),
-      tile('boxes', 'Stock value', money(qtyValue(p.quantity, p.cost)),
+      tile('boxes', t("ui.stock_value"), money(qtyValue(p.quantity, p.cost)),
         `${money(p.cost)} per ${unitLabel(p.unit, 1)} at cost`),
-      tile('percent', 'Margin',
+      tile('percent', t("ui.margin"),
         margin === null ? '–' : `${margin}%`,
-        p.price ? `${money(p.price)} price, ${money(round2(p.price - p.cost))} per ${unitLabel(p.unit, 1)}` : 'No selling price set',
+        p.price ? `${money(p.price)} price, ${money(round2(p.price - p.cost))} per ${unitLabel(p.unit, 1)}` : t("ui.no_selling_price_set"),
         margin !== null && margin < 0 ? 'critical' : ''),
-      tile('chart', 'Cover',
+      tile('chart', t("ui.cover"),
         cover === null ? '–' : `${cover >= 10 ? Math.round(cover) : cover}d`,
         perDay ? rateLabel(perDay, p.unit) : 'Nothing has sold recently',
         urgent ? 'attention' : '')
@@ -336,14 +338,14 @@ export function productView() {
     return el('div.card', {},
       el('div.report-head', {},
         el('div', {},
-          el('h3.report-title', {}, 'Stock by location'),
+          el('h3.report-title', {}, t("ui.stock_by_location")),
           el('p.small.muted', {}, `${qtyWithUnit(p.quantity, p.unit)} in total`)
         ),
         store.locations.length > 1 && p.quantity > 0
           ? el('button.btn.btn-secondary', {
             type: 'button', html: icon('move', 15, 2),
             onclick: () => openStockForm(p.id, { mode: 'move' }),
-          }, ' Move')
+          }, " " + t("stock.transfer"))
           : null
       ),
       el('div.item-list', { style: { marginTop: '12px' } }, keys.map((key) => {
@@ -368,20 +370,20 @@ export function productView() {
             el('button.icon-btn', {
               type: 'button', html: icon('packagePlus', 17),
               'aria-label': `Receive into ${store.locationName(key)}`,
-              title: 'Receive',
+              title: t("stock.receive"),
               onclick: () => openStockForm(p.id, { mode: 'add', locationId: key }),
             }),
             el('button.icon-btn', {
               type: 'button', html: icon('packageMinus', 17),
               'aria-label': `Remove from ${store.locationName(key)}`,
-              title: 'Remove',
+              title: t("stock.remove"),
               onclick: () => openStockForm(p.id, { mode: 'remove', locationId: key }),
             }),
             store.locations.length
               ? el('button.icon-btn', {
                 type: 'button', html: icon('move', 17),
                 'aria-label': `Move stock out of ${store.locationName(key)}`,
-                title: 'Move',
+                title: t("stock.transfer"),
                 onclick: () => openStockForm(p.id, { mode: 'move', locationId: key }),
               })
               : null
@@ -402,8 +404,8 @@ export function productView() {
     return el('div.card', {},
       el('div.report-head', {},
         el('div', {},
-          el('h3.report-title', {}, 'Expiry'),
-          el('p.small.muted', {}, 'Earliest date first, matching the order of removals')
+          el('h3.report-title', {}, t("ui.expiry")),
+          el('p.small.muted', {}, t("ui.earliest_date_first_matching_the_order_of_removals"))
         ),
         status && (status.expired > 0 || status.soon > 0)
           ? el('span.badge', { className: `badge ${status.expired > 0 ? 'out' : 'low'}` },
@@ -420,13 +422,13 @@ export function productView() {
             el('span.item-ic', { className: `item-ic${expired ? ' danger' : (soon ? ' warn' : '')}`, html: icon(expired ? 'circleAlert' : 'clipboard', 17) }),
             el('div.grow', {},
               el('div.title', {}, lotDateLabel(lot.date)),
-              el('div.cell-sub', {}, expired ? 'Expired' : (soon ? 'Expiring soon' : (lot.date ? 'In date' : 'No date recorded')))
+              el('div.cell-sub', {}, expired ? t("ui.expired") : (soon ? t("ui.expiring_soon") : (lot.date ? t("ui.in_date") : t("ui.no_date_recorded"))))
             ),
             el('strong', {}, `${formatQtyIn(lot.qty, p.unit)} ${unitLabel(p.unit, lot.qty)}`)
           );
         }))
         : el('p.small.muted', { style: { marginTop: '10px' } },
-          'No dated stock on hand. Receiving asks for a date.')
+          t("ui.no_dated_stock_on_hand_receiving_asks_for_a_date"))
     );
   }
 
@@ -469,9 +471,9 @@ export function productView() {
       },
         el('span.item-ic', { className: `item-ic${row.missing || row.allows <= 0 ? ' warn' : ''}`, html: icon(row.missing ? 'alert' : 'package', 17) }),
         el('div.grow', {},
-          el('div.title', {}, row.product?.name || 'Deleted product'),
+          el('div.title', {}, row.product?.name || t("ui.deleted_product")),
           el('div.cell-sub', {}, row.missing
-            ? 'No longer in the products list'
+            ? t("ui.no_longer_in_the_products_list")
             : [
               `${formatQtyIn(row.onHand, row.product.unit)} ${unitLabel(row.product.unit, row.onHand)} on hand`,
               `enough for ${formatQtyIn(row.allows, p.unit)}`,
@@ -526,12 +528,12 @@ export function productView() {
     return el('div.card', {},
       el('div.report-head', {},
         el('div', {},
-          el('h3.report-title', {}, sources.length > 1 ? 'Bought from' : 'Supplier'),
+          el('h3.report-title', {}, sources.length > 1 ? 'Bought from' : t("ui.supplier")),
           el('p.small.muted', {}, sources.length > 1
             ? 'Reorder groups by the default; a line can be switched before the sheet is made'
             : 'Where this one comes from')
         ),
-        el('a.btn.btn-secondary', { href: '#/suppliers' }, 'Suppliers')
+        el('a.btn.btn-secondary', { href: '#/suppliers' }, t("ui.suppliers"))
       ),
       el('div.item-list', { style: { marginTop: '12px' } }, sources.map((source) => {
         const supplier = store.supplierById(source.supplierId);
@@ -541,7 +543,7 @@ export function productView() {
         return el('div.item-row.row-stacks', {},
           el('span.item-ic', { className: `item-ic${source.preferred ? ' accent' : ''}`, html: icon('truck', 17) }),
           el('div.grow', {},
-            el('div.title', {}, supplier?.name || 'No supplier'),
+            el('div.title', {}, supplier?.name || t("ui.no_supplier")),
             el('div.cell-sub', {}, [
               source.preferred ? 'default' : null,
               source.code ? `their code ${source.code}` : null,
@@ -570,7 +572,7 @@ export function productView() {
           el('h3.report-title', {}, `${formatQtyIn(onOrder, p.unit)} ${unitLabel(p.unit, onOrder)} on order`),
           el('p.small.muted', {}, 'Still due on orders you have placed')
         ),
-        el('a.btn.btn-secondary', { href: '#/reorder' }, 'Reorder')
+        el('a.btn.btn-secondary', { href: '#/reorder' }, t("ui.reorder"))
       ),
       el('div.item-list', { style: { marginTop: '12px' } }, owed.map((o) => {
         const line = o.lines.find((l) => l.productId === p.id);
@@ -607,10 +609,10 @@ export function productView() {
     return el('div.card', {},
       el('div.report-head', {},
         el('div', {},
-          el('h3.report-title', {}, 'Movement'),
+          el('h3.report-title', {}, t("ui.movement")),
           el('p.small.muted', {}, `Units out per day, last ${MOVEMENT_DAYS} days`)
         ),
-        el('a.btn.btn-secondary', { href: '#/reports' }, 'Reports')
+        el('a.btn.btn-secondary', { href: '#/reports' }, t("ui.reports"))
       ),
       totalOut || totalIn
         ? lineChart(points, {
@@ -633,17 +635,17 @@ export function productView() {
     return el('div.card', {},
       el('div.report-head', {},
         el('div', {},
-          el('h3.report-title', {}, 'Recent activity'),
+          el('h3.report-title', {}, t("ui.recent_activity")),
           el('p.small.muted', {}, 'What has happened to this one')
         ),
-        el('a.btn.btn-secondary', { href: `#/history?product=${encodeURIComponent(p.id)}` }, 'See all')
+        el('a.btn.btn-secondary', { href: `#/history?product=${encodeURIComponent(p.id)}` }, t("ui.see_all"))
       ),
       rows.length
         ? el('div.item-list', { style: { marginTop: '12px' } }, rows.map((a) => el('div.item-row', {},
           el('span.item-ic', { html: icon(kindIcon(a.kind), 17) }),
           el('div.grow', {},
-            el('div.title', {}, kindLabel(a.kind)),
-            el('div.cell-sub', {}, [activityLabel(a), a.note].filter(Boolean).join(' · '))
+            el('div.title', {}, displayKind(a.kind)),
+            el('div.cell-sub', {}, [displayActivity(a), a.note].filter(Boolean).join(' · '))
           ),
           a.delta
             ? el('span.activity-delta', { className: `activity-delta ${a.delta > 0 ? 'pos' : 'neg'}` },

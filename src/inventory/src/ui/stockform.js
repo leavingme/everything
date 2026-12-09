@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Quick stock adjustment: receive, remove, recount, or move between
  * locations. Every change goes through the store so it lands in the
@@ -20,17 +21,18 @@ import {
   isCountUnit, roundQty, formatQtyIn, qtyWithUnit, unitLabel,
   packSizeOf, packLabel, packsToUnits, packSummary,
 } from '../lib/units.js';
-import { UNASSIGNED, UNASSIGNED_LABEL, stockAt, stockEntries, defaultLocationId, binAt } from '../lib/stock.js';
+import { UNASSIGNED, stockAt, stockEntries, defaultLocationId, binAt } from '../lib/stock.js';
 import { REMOVAL_REASONS } from '../lib/activity.js';
+import { displayReason, stockErrorMessage } from './activity.js';
 import { onOrderQty } from '../lib/reorder.js';
 import { lotsAt, lotDateLabel } from '../lib/lots.js';
 import { kitMode, buildableQty, limitingComponent, recipeSummary, kitUnitCost } from '../lib/kits.js';
 
 const MODES = [
-  { key: 'add', label: 'Receive', hint: 'Add units to stock' },
-  { key: 'remove', label: 'Remove', hint: 'Take units out of stock' },
-  { key: 'set', label: 'Recount', hint: 'Set the exact count on hand' },
-  { key: 'move', label: 'Move', hint: 'Shift stock between locations' },
+  { key: 'add', label: t("stock.receive"), hint: t("ui.add_units_to_stock") },
+  { key: 'remove', label: t("stock.remove"), hint: t("ui.take_units_out_of_stock") },
+  { key: 'set', label: t("stock.recount"), hint: t("ui.set_the_exact_count_on_hand") },
+  { key: 'move', label: t("stock.transfer"), hint: t("ui.shift_stock_between_locations") },
 ];
 
 export function openStockForm(productId, {
@@ -89,12 +91,12 @@ export function openStockForm(productId, {
     type: 'number', min: 0,
     step: counted ? 1 : 'any',
     inputmode: counted ? 'numeric' : 'decimal',
-    'aria-label': 'Quantity',
+    'aria-label': t("ui.quantity"),
     // The amount is what this dialog is for; the location and reason
     // pickers above it are usually already right.
     'data-autofocus': '',
   });
-  const noteInput = el('input.input', { maxLength: 120, placeholder: 'e.g. PO #1042, cycle count' });
+  const noteInput = el('input.input', { maxLength: 120, placeholder: t("ui.e_g_po_1042_cycle_count") });
   const preview = el('p.hint', { 'aria-live': 'polite' });
   const hint = el('p.hint');
 
@@ -117,9 +119,9 @@ export function openStockForm(productId, {
   const here = () => stockAt(product, location);
 
   // Declared before the first update() call below, which toggles it.
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Apply');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("ui.apply"));
 
-  const seg = el('div.segmented', { role: 'group', 'aria-label': 'Adjustment type' },
+  const seg = el('div.segmented', { role: 'group', 'aria-label': t("ui.adjustment_type") },
     modes.map((m) => el('button', {
       type: 'button',
       'aria-pressed': String(m.key === mode),
@@ -189,7 +191,7 @@ export function openStockForm(productId, {
     type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
     oninput: () => { costEdited = true; update(); },
   });
-  const costLabel = el('label', { htmlFor: 'stock-cost' }, 'Cost');
+  const costLabel = el('label', { htmlFor: 'stock-cost' }, t("ui.cost"));
   const costHint = el('p.hint');
   const costRow = el('div.field', {}, costLabel, Object.assign(costInput, { id: 'stock-cost' }), costHint);
   let costEdited = false;
@@ -207,7 +209,7 @@ export function openStockForm(productId, {
     if (costRow.hidden) return;
     costLabel.textContent = `Cost per ${inPacks && packSize ? packLabel(product, 1) : unitLabel(unit, 1)}`;
     const current = Number(product.cost) || 0;
-    costInput.placeholder = 'Optional';
+    costInput.placeholder = t("ui.optional");
     costInput.value = current ? String(inPacks && packSize ? round2(current * packSize) : current) : '';
     costEdited = false;
   }
@@ -223,7 +225,7 @@ export function openStockForm(productId, {
     type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
     oninput: () => { priceEdited = true; update(); },
   });
-  const priceLabel = el('label', { htmlFor: 'stock-price' }, 'Sale price');
+  const priceLabel = el('label', { htmlFor: 'stock-price' }, t("ui.sale_price"));
   const priceHint = el('p.hint', { id: 'stock-price-hint' });
   const priceRow = el('div.field', { hidden: true }, priceLabel,
     Object.assign(priceInput, { id: 'stock-price', 'aria-describedby': 'stock-price-hint' }), priceHint);
@@ -248,7 +250,7 @@ export function openStockForm(productId, {
     if (priceRow.hidden) return;
     priceLabel.textContent = `Sale price per ${inPacks && packSize ? packLabel(product, 1) : unitLabel(unit, 1)}`;
     const list = Number(product.price) || 0;
-    priceInput.placeholder = 'Optional';
+    priceInput.placeholder = t("ui.optional");
     priceInput.value = list ? String(inPacks && packSize ? round2(list * packSize) : list) : '';
     priceBaseline = priceInput.value;
     priceEdited = false;
@@ -260,11 +262,11 @@ export function openStockForm(productId, {
     const paid = enteredPrice();
     const going = enteredUnits();
     if (paid === null) {
-      priceHint.textContent = 'Leave it blank to record the removal without a price.';
+      priceHint.textContent = t("ui.leave_it_blank_to_record_the_removal_without_a_price");
       return;
     }
     if (Number.isNaN(going) || going <= 0) {
-      priceHint.textContent = 'Recorded on this removal, for the sales report.';
+      priceHint.textContent = t("ui.recorded_on_this_removal_for_the_sales_report");
       return;
     }
     const revenue = round2(paid * going);
@@ -289,7 +291,7 @@ export function openStockForm(productId, {
     const oldCost = Number(product.cost) || 0;
     const next = onHand > 0 ? round2((onHand * oldCost + added * paid) / (onHand + added)) : paid;
     if (next !== oldCost) {
-      costHint.textContent = `Average cost becomes ${formatMoney(next, store.settings.currency)} per ${unitLabel(unit, 1)}.`;
+      costHint.textContent = t('product.unitCostHint', { cost: formatMoney(next, store.settings.currency), unit: unitLabel(unit, 1) });
     }
   }
 
@@ -298,9 +300,9 @@ export function openStockForm(productId, {
   // field points at it rather than leaving it as text alongside.
   const expiryInput = el('input.input', { type: 'date', 'aria-describedby': 'stock-expiry-hint' });
   const expiryRow = el('div.field', { hidden: true },
-    el('label', { htmlFor: 'stock-expiry' }, 'Expiry date'),
+    el('label', { htmlFor: 'stock-expiry' }, t("ui.expiry_date")),
     Object.assign(expiryInput, { id: 'stock-expiry' }),
-    el('p.hint', { id: 'stock-expiry-hint' }, 'Optional. Leave blank when the stock carries no date.')
+    el('p.hint', { id: 'stock-expiry-hint' }, t("ui.optional_leave_blank_when_the_stock_carries_no_date"))
   );
   const lotRow = el('div.field');
   const lotsLine = el('p.hint');
@@ -314,7 +316,7 @@ export function openStockForm(productId, {
       const sel = el('select.select', {
         onchange: () => { fromLot = sel.value === '*' ? undefined : sel.value.slice(2); },
       },
-        el('option', { value: '*' }, 'Earliest date first'),
+        el('option', { value: '*' }, t("ui.earliest_date_first")),
         // 'd:' keeps a lot's real value apart from the default — a
         // no-date lot's date is '' and would collide otherwise.
         held.map((lot) => el('option', { value: `d:${lot.date}` },
@@ -322,7 +324,7 @@ export function openStockForm(productId, {
       );
       sel.value = fromLot === undefined ? '*' : `d:${fromLot}`;
       if (!sel.value) { sel.value = '*'; fromLot = undefined; }
-      lotRow.append(labelled('Take from', sel));
+      lotRow.append(labelled(t("ui.take_from"), sel));
     } else if (!lotRow.hidden) {
       lotRow.hidden = true;
     }
@@ -340,8 +342,8 @@ export function openStockForm(productId, {
     reasonRow.hidden = mode !== 'remove';
     if (reasonRow.hidden) return;
     reasonRow.append(
-      el('label', {}, 'Reason'),
-      el('div.chips', { role: 'group', 'aria-label': 'Removal reason' },
+      el('label', {}, t("ui.reason")),
+      el('div.chips', { role: 'group', 'aria-label': t("ui.removal_reason") },
         REMOVAL_REASONS.map((r) => el('button.chip', {
           type: 'button',
           'aria-pressed': String(reason === r.key),
@@ -357,7 +359,7 @@ export function openStockForm(productId, {
             renderPrice();
             update();
           },
-        }, r.label))
+        }, displayReason(r.key)))
       )
     );
   }
@@ -378,7 +380,7 @@ export function openStockForm(productId, {
     if (!store.locations.length || kit === 'sell') { clear(locationRow); return; }
     const content = mode === 'move'
       ? el('div.field-grid', {},
-        labelled('From', locationSelect(location, (v) => {
+        labelled(t("ui.from"), locationSelect(location, (v) => {
           location = v;
           if (moveTo === location) moveTo = firstOtherLocation(location);
           resetQty();
@@ -388,9 +390,9 @@ export function openStockForm(productId, {
           renderLocations();
           update();
         }, { showQty: true })),
-        labelled('To', locationSelect(moveTo, (v) => { moveTo = v; update(); }, { exclude: location }))
+        labelled(t("ui.to"), locationSelect(moveTo, (v) => { moveTo = v; update(); }, { exclude: location }))
       )
-      : labelled('Location', locationSelect(location, (v) => {
+      : labelled(t("ui.location"), locationSelect(location, (v) => {
         location = v;
         // A recount states the count at that location, so it re-seeds;
         // a received or removed amount doesn't depend on where it lands,
@@ -418,7 +420,7 @@ export function openStockForm(productId, {
   function locationSelect(value, onPick, { exclude = null, showQty = false } = {}) {
     const options = [
       ...store.locations.map((l) => ({ id: l.id, name: l.name })),
-      { id: UNASSIGNED, name: UNASSIGNED_LABEL },
+      { id: UNASSIGNED, name: t('stock.locationUnassigned') },
     ].filter((o) => o.id !== exclude);
     const sel = el('select.select', { onchange: () => onPick(sel.value) },
       options.map((o) => {
@@ -484,15 +486,19 @@ export function openStockForm(productId, {
     hint.textContent = modes.find((m) => m.key === mode).hint;
     const after = resulting();
     const entered = enteredUnits();
-    const at = store.locationName(location);
+    const at = location === UNASSIGNED ? t('stock.locationUnassigned') : store.locationName(location);
     const conversion = inPacks && !Number.isNaN(readQty()) ? `${packSummary(readQty(), product)}. ` : '';
 
     if (mode === 'move') {
       const moving = Number.isNaN(entered) ? 0 : Math.min(entered, here());
       submit.disabled = !moving || location === moveTo;
       preview.textContent = !here()
-        ? `Nothing at ${at} to move.`
-        : `${conversion}Moving ${qtyWithUnit(moving, unit)} from ${at} to ${store.locationName(moveTo)}. Total on hand stays ${formatQtyIn(product.quantity, unit)}.`;
+        ? t('stock.preview.transferEmpty', { location: at })
+        : t('stock.preview.transfer', {
+          conversion, quantity: qtyWithUnit(moving, unit), from: at,
+          to: moveTo === UNASSIGNED ? t('stock.locationUnassigned') : store.locationName(moveTo),
+          total: formatQtyIn(product.quantity, unit),
+        });
       return;
     }
 
@@ -503,10 +509,10 @@ export function openStockForm(productId, {
       const most = buildableQty(product, store.products);
       submit.disabled = going <= 0;
       preview.textContent = going <= 0
-        ? (counted ? 'Enter a whole number of kits.' : `Enter an amount in ${unitLabel(unit, 2)}.`)
+        ? (counted ? t("ui.enter_a_whole_number_of_kits") : t('stock.amountIn', { unit: unitLabel(unit, 2) }))
         : going > most
-          ? `Only ${formatQtyIn(most, unit)} worth of components on hand; what is there will be taken out.`
-          : `Takes out the components for ${qtyWithUnit(going, unit)}.`;
+          ? t('stock.kitShort', { quantity: formatQtyIn(most, unit) })
+          : t('stock.kitTakeOut', { quantity: qtyWithUnit(going, unit) });
       syncCostHint();
       syncPriceHint();
       return;
@@ -515,10 +521,12 @@ export function openStockForm(productId, {
     const same = after === here();
     submit.disabled = after === null || same;
     preview.textContent = after === null
-      ? (counted ? 'Enter a whole number of units.' : `Enter an amount in ${unitLabel(unit, 2)}.`)
+      ? (counted ? t("ui.enter_a_whole_number_of_units") : t('stock.amountIn', { unit: unitLabel(unit, 2) }))
       : same
-        ? `${qtyWithUnit(here(), unit)} at ${at}; nothing to change yet.`
-        : `${conversion}${qtyWithUnit(here(), unit)} at ${at} now, ${formatQtyIn(after, unit)} after this change.`;
+        ? t('stock.preview.unchanged', { quantity: qtyWithUnit(here(), unit), location: at })
+        : t('stock.preview.changed', {
+          conversion, quantity: qtyWithUnit(here(), unit), location: at, after: formatQtyIn(after, unit),
+        });
     syncCostHint();
     syncPriceHint();
   }
@@ -526,7 +534,7 @@ export function openStockForm(productId, {
 
   const stepBtn = (dir) => el('button', {
     type: 'button',
-    'aria-label': dir > 0 ? 'Increase quantity' : 'Decrease quantity',
+    'aria-label': dir > 0 ? t("ui.increase_quantity") : t("ui.decrease_quantity"),
     html: icon(dir > 0 ? 'plus' : 'minus', 17, 2.2),
     onclick: () => {
       const n = readQty();
@@ -543,7 +551,7 @@ export function openStockForm(productId, {
     if (!product.archived) return null;
     const banner = el('p.form-banner', { html: icon('archive', 15, 2) });
     banner.append(el('span', {},
-      'Archived: hidden from the products list, totals, and alerts. ',
+      t("ui.archived_hidden_from_the_products_list_totals_and_alerts_detail"),
       el('button.link-btn', {
         type: 'button',
         onclick: async (e) => {
@@ -553,14 +561,14 @@ export function openStockForm(productId, {
           btn.disabled = true;
           try {
             await store.setArchived(product.id, false);
-            banner.replaceChildren(el('span', {}, 'Restored to the products list.'));
+            banner.replaceChildren(el('span', {}, t("ui.restored_to_the_products_list")));
           } catch (err) {
             console.error(err);
-            toast('Couldn’t restore. Check your connection', { icon: 'wifiOff' });
+            toast(t("ui.couldnt_restore_check_your_connection"), { icon: 'wifiOff' });
             btn.disabled = false;
           }
         },
-      }, 'Restore it')
+      }, t("ui.restore_it"))
     ));
     return banner;
   }
@@ -575,7 +583,7 @@ export function openStockForm(productId, {
       try {
         if (mode === 'move') {
           await store.transferStock(product.id, { from: location, to: moveTo, qty: n, note });
-          toast('Stock moved', { icon: 'move' });
+          toast(t("ui.stock_moved"), { icon: 'move' });
         } else {
           if (mode === 'set') await store.adjustStock(product.id, { set: n, note, locationId: location });
           else {
@@ -590,7 +598,7 @@ export function openStockForm(productId, {
               lotDate: mode === 'remove' && tracked ? fromLot : undefined,
             });
           }
-          toast('Stock updated');
+          toast(t("ui.stock_updated"));
         }
         modal.close();
         onSaved?.();
@@ -600,7 +608,7 @@ export function openStockForm(productId, {
           modal.close();
           onSaved?.();
         } else submit.disabled = false;
-        toast(err.message || 'Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(stockErrorMessage(err, 'ui.couldnt_save_check_your_connection'), { icon: 'wifiOff' });
       }
     },
   },
@@ -627,7 +635,7 @@ export function openStockForm(productId, {
     expiryRow,
     el('div.field', {},
       el('div.qty-head', {},
-        el('label', { htmlFor: 'stock-qty' }, 'Quantity'),
+        el('label', { htmlFor: 'stock-qty' }, t("ui.quantity")),
         unitToggle
       ),
       el('div.stepper', {}, stepBtn(-1), Object.assign(qtyInput, { id: 'stock-qty' }), stepBtn(1)),
@@ -636,7 +644,7 @@ export function openStockForm(productId, {
     costRow,
     priceRow,
     el('div.field', {},
-      el('label', { htmlFor: 'stock-note' }, 'Note'),
+      el('label', { htmlFor: 'stock-note' }, t("ui.note")),
       Object.assign(noteInput, { id: 'stock-note' })
     ),
     submit
@@ -672,6 +680,6 @@ export function openStockForm(productId, {
   selectQty();
 }
 
-const titleFor = (mode) => (mode === 'move' ? 'Move stock' : 'Adjust stock');
+const titleFor = (mode) => (mode === 'move' ? t("ui.move_stock") : t("ui.adjust_stock"));
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

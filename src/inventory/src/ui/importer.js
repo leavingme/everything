@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * CSV import wizard: pick a file, review the auto-detected column
  * mapping and what will change, then apply. Rows are matched to
@@ -90,8 +91,8 @@ export function openImporter({ onDone } = {}) {
     const kitNote = el('p.import-note', { hidden: true });
     const errorsBox = el('div.import-errors', { hidden: true });
     const previewWrap = el('div.import-review');
-    const applyBtn = el('button.btn.btn-primary', {}, 'Import');
-    const backBtn = el('button.btn.btn-ghost', { onclick: () => renderPicker() }, 'Back');
+    const applyBtn = el('button.btn.btn-primary', {}, t("ui.import"));
+    const backBtn = el('button.btn.btn-ghost', { onclick: () => renderPicker() }, t("ui.back"));
 
     /* One import at a time: while one is applying, every control that
        could start another — or re-enable the button through refresh()
@@ -238,7 +239,7 @@ export function openImporter({ onDone } = {}) {
       const shown = current.drafts.slice(0, 8);
       previewWrap.append(el('table.table', {},
         el('thead', {}, el('tr', {},
-          ['Name', 'SKU', 'Category', 'Qty', 'Location', 'Supplier', 'Cost'].map((h) =>
+          [t("ui.name"), 'SKU', t("ui.category"), t("stock.quantityShort"), t("ui.location"), t("ui.supplier"), t("ui.cost")].map((h) =>
             el(h === 'Qty' || h === 'Cost' ? 'th.num' : 'th', { scope: 'col' }, h))
         )),
         el('tbody', {}, shown.map((dr) => el('tr', {},
@@ -273,7 +274,7 @@ export function openImporter({ onDone } = {}) {
       mapGrid,
       el('h3.section-title', {}, 'If a SKU already exists'),
       el('div.field', {}, modeSeg, modeHint),
-      el('h3.section-title', {}, 'Preview'),
+      el('h3.section-title', {}, t("ui.preview")),
       summary,
       archivedNote,
       kitNote,
@@ -309,7 +310,7 @@ export function openImporter({ onDone } = {}) {
   // the drop zone; an empty panel would only be focusable itself.
   renderPicker();
   const modal = openModal({
-    title: 'Import products from CSV',
+    title: t("ui.import_products_from_csv"),
     content: body,
     wide: true,
     unsaved: () => reviewing,

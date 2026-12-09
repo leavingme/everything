@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
@@ -26,20 +27,20 @@ function renderInto(root, openPrices) {
 
   root.append(el('div.view-head', {},
     el('div', {},
-      el('h1.view-title', {}, 'Suppliers'),
-      el('p.view-sub', {}, 'Who you buy from, and what they stock')
+      el('h1.view-title', {}, t('ui.suppliers')),
+      el('p.view-sub', {}, t('suppliers.subtitle'))
     ),
     el('div.view-actions', {},
-      el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openSupplierForm() }, ' Add supplier')
+      el('button.btn.btn-primary', { html: icon('plus', 16, 2.2), onclick: () => openSupplierForm() }, ' ' + t('suppliers.add'))
     )
   ));
 
   if (!store.suppliers.length) {
     root.append(el('div.card', {}, el('div.empty', {},
       el('div.empty-icon', { html: icon('truck', 26) }),
-      el('h3', {}, 'No suppliers yet'),
-      el('p', {}, 'Add the companies you order from. Assign them to products to see what each one supplies.'),
-      el('button.btn.btn-primary', { onclick: () => openSupplierForm() }, 'Add supplier')
+      el('h3', {}, t('suppliers.empty')),
+      el('p', {}, t('suppliers.emptyHint')),
+      el('button.btn.btn-primary', { onclick: () => openSupplierForm() }, t('suppliers.add'))
     )));
     return;
   }
@@ -64,7 +65,7 @@ function renderInto(root, openPrices) {
         el('div.actions', {},
           el('button.icon-btn', {
             html: icon('pencil', 16),
-            'aria-label': `Edit ${s.name}`,
+            'aria-label': t('suppliers.editName', { name: s.name }),
             onclick: () => openSupplierForm(s),
           })
         )
@@ -78,15 +79,15 @@ function renderInto(root, openPrices) {
           href: websiteHref(s.website),
           target: '_blank', rel: 'noopener',
         }, s.website)),
-        s.leadTimeDays && meta('truck', `Usually ~${formatQty(s.leadTimeDays)} day${s.leadTimeDays === 1 ? '' : 's'} to arrive`),
-        s.minOrder && meta('cart', `${formatMoney(s.minOrder, store.settings.currency)} minimum order`)
+        s.leadTimeDays && meta('truck', t(s.leadTimeDays === 1 ? 'suppliers.leadTime_one' : 'suppliers.leadTime_other', { count: formatQty(s.leadTimeDays) })),
+        s.minOrder && meta('cart', t('suppliers.minimumAmount', { amount: formatMoney(s.minOrder, store.settings.currency) }))
       ),
       s.notes && el('p.small.muted', {}, s.notes),
       el('div.entity-stats', {},
-        el('span', {}, el('strong', {}, formatQty(products.length)), ` product${products.length === 1 ? '' : 's'}`),
-        el('span', {}, el('strong', {}, formatQty(totals.units)), ` ${unitLabel(EACH, totals.units)}`),
-        totals.measured ? el('span', {}, el('strong', {}, formatQty(totals.measured)), ' measured') : null,
-        el('span', {}, el('strong', {}, formatMoney(totals.value, store.settings.currency)), ' at cost')
+        el('span', {}, el('strong', {}, formatQty(products.length)), t(products.length === 1 ? 'suppliers.productCount_one' : 'suppliers.productCount_other')),
+        el('span', {}, el('strong', {}, formatQty(totals.units)), ' ' + measuredUnit(EACH, totals.units)),
+        totals.measured ? el('span', {}, el('strong', {}, formatQty(totals.measured)), t('suppliers.measured')) : null,
+        el('span', {}, el('strong', {}, formatMoney(totals.value, store.settings.currency)), t('suppliers.cost'))
       ),
       // A table of dashes says less than the stats above it: the price
       // list appears once someone has written a code or a price down.
@@ -119,29 +120,29 @@ function priceListBlock(rows, supplies, supplierId, openPrices) {
     append(body, [
       el('div.table-wrap', {}, el('table.table.compact', {},
         el('thead', {}, el('tr', {},
-          el('th', { scope: 'col' }, 'Product'),
-          el('th', { scope: 'col' }, 'Their code'),
-          el('th.num', { scope: 'col' }, 'Their price'),
-          el('th.num', { scope: 'col' }, 'On hand')
+          el('th', { scope: 'col' }, t('ui.product')),
+          el('th', { scope: 'col' }, t('suppliers.supplierCode')),
+          el('th.num', { scope: 'col' }, t('suppliers.supplierPrice')),
+          el('th.num', { scope: 'col' }, t('ui.on_hand'))
         )),
         el('tbody', {}, rows.map((r) => el('tr', {},
           el('td', {},
             el('a.cell-link', { href: productHref(r.product.id) }, el('div.cell-main', {}, r.product.name)),
             el('div.cell-sub', {}, [
-              r.preferred ? 'default' : null,
-              r.cheapest ? 'cheapest on file' : null,
-              r.undercutBy ? `${formatMoney(r.undercutBy, currency)} more than the cheapest` : null,
+              r.preferred ? t('suppliers.default') : null,
+              r.cheapest ? t('suppliers.cheapest') : null,
+              r.undercutBy ? t('suppliers.aboveCheapest', { amount: formatMoney(r.undercutBy, currency) }) : null,
             ].filter(Boolean).join(' · '))
           ),
           el('td.mono', {}, r.source.code || el('span.muted', {}, '-')),
           el('td.num', {}, r.source.price === null
             ? el('span.muted', {}, '-')
             : formatMoney(r.source.price, currency)),
-          el('td.num', {}, `${formatQtyIn(r.product.quantity, r.product.unit)} ${unitLabel(r.product.unit, r.product.quantity)}`)
+          el('td.num', {}, `${formatQtyIn(r.product.quantity, r.product.unit)} ${measuredUnit(r.product.unit, r.product.quantity)}`)
         )))
       )),
       supplies > rows.length
-        ? el('p.small.muted', { style: { marginTop: '8px' } }, 'Archived products are left out.')
+        ? el('p.small.muted', { style: { marginTop: '8px' } }, t('suppliers.archivedExcluded'))
         : null,
     ]);
   };
@@ -153,14 +154,19 @@ function priceListBlock(rows, supplies, supplierId, openPrices) {
       else openPrices.delete(supplierId);
     },
   },
-    el('summary', {}, `Price list: ${formatQty(rows.length)} product${rows.length === 1 ? '' : 's'}`
-      + (priced.length < rows.length ? `, ${rows.length - priced.length} without a price` : '')),
+    el('summary', {}, t(rows.length === 1 ? 'suppliers.priceList_one' : 'suppliers.priceList_other', { count: formatQty(rows.length) })
+      + (priced.length < rows.length ? t('suppliers.unpriced', { count: formatQty(rows.length - priced.length) }) : '')),
     body
   );
   // An open one is rebuilt with its contents, so a store change doesn't
   // empty the list the user is reading.
   if (details.open) fill();
   return details;
+}
+
+function measuredUnit(unit, quantity) {
+  if (language === 'zh-CN' && unit === EACH) return t('ui.count_unit_each');
+  return unitLabel(unit, quantity);
 }
 
 function meta(ic, valueNode) {

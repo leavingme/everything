@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * History: the full activity log, filterable by product, kind, and date
  * range, grouped by day, and exportable as CSV. Older entries live in
@@ -8,7 +9,7 @@ import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
 import {
-  ACTIVITY_KINDS, REMOVAL_REASONS, activityLabel, kindIcon, kindLabel, reasonLabel,
+  ACTIVITY_KINDS, REMOVAL_REASONS, kindIcon, kindLabel, reasonLabel,
   filterActivity, groupByDay, dayLabel, monthLabel, mergeEntries,
 } from '../lib/activity.js';
 import { activityToCSV } from '../lib/csv.js';
@@ -16,8 +17,9 @@ import { formatQty, formatMoney, round2, downloadFile, dateStamp, debounce } fro
 import { formatQtyIn, unitLabel } from '../lib/units.js';
 import { openStockForm } from '../ui/stockform.js';
 import { toast } from '../ui/toast.js';
+import { displayActivity, displayKind, displayReason } from '../ui/activity.js';
 
-const KIND_CHIPS = [{ key: '', label: 'All' }, ...ACTIVITY_KINDS];
+const KIND_CHIPS = [{ key: '', label: t("ui.all") }, ...ACTIVITY_KINDS];
 const REASON_KEYS = ['unspecified', ...REMOVAL_REASONS.map((r) => r.key)];
 
 export function historyView() {
@@ -45,19 +47,19 @@ export function historyView() {
 
   const search = el('input.input', {
     type: 'search',
-    placeholder: 'Search product or note',
-    'aria-label': 'Search history',
+    placeholder: t("ui.search_product_or_note"),
+    'aria-label': t("ui.search_history"),
     oninput: debounce(() => { state.query = search.value; render(); }, 150),
   });
 
   const productSelect = el('select.select', {
-    'aria-label': 'Filter by product',
+    'aria-label': t("ui.filter_by_product"),
     onchange: () => { state.productId = productSelect.value; syncUrl(); render(); },
   });
   function fillProducts() {
     const v = state.productId;
     clear(productSelect);
-    productSelect.append(el('option', { value: '' }, 'All products'));
+    productSelect.append(el('option', { value: '' }, t("ui.all_products")));
     for (const p of [...store.products].sort((a, b) => a.name.localeCompare(b.name))) {
       productSelect.append(el('option', { value: p.id }, p.name));
     }
@@ -65,13 +67,13 @@ export function historyView() {
     // label — its entries are exactly what the audit trail is for.
     if (v && !store.productById(v)) {
       const name = allEntries().find((a) => a.productId === v)?.name;
-      productSelect.append(el('option', { value: v }, name ? `${name} (deleted)` : 'Deleted product'));
+      productSelect.append(el('option', { value: v }, name ? `${name} (deleted)` : t("ui.deleted_product")));
     }
     productSelect.value = v;
   }
 
-  const fromInput = dateInput('From', () => { state.from = fromInput.value; syncRange(); render(); });
-  const toInput = dateInput('To', () => { state.to = toInput.value; syncRange(); render(); });
+  const fromInput = dateInput(t("ui.from"), () => { state.from = fromInput.value; syncRange(); render(); });
+  const toInput = dateInput(t("ui.to"), () => { state.to = toInput.value; syncRange(); render(); });
 
   function dateInput(label, onChange) {
     return el('input.input.date-input', { type: 'date', 'aria-label': `${label} date`, onchange: onChange });
@@ -86,7 +88,7 @@ export function historyView() {
     toInput.max = today;
   }
 
-  const chips = el('div.chips', { role: 'group', 'aria-label': 'Activity type filter' });
+  const chips = el('div.chips', { role: 'group', 'aria-label': t("ui.activity_type_filter") });
   function renderChips() {
     clear(chips);
     for (const c of KIND_CHIPS) {
@@ -108,23 +110,23 @@ export function historyView() {
           renderReasonChips();
           render();
         },
-      }, c.label));
+      }, c.key ? displayKind(c.key) : c.label));
     }
   }
 
   /* Reason sub-filter, shown while the Removed chip is active. */
-  const reasonChips = el('div.chips', { role: 'group', 'aria-label': 'Removal reason filter' });
+  const reasonChips = el('div.chips', { role: 'group', 'aria-label': t("ui.removal_reason_filter") });
   const reasonBar = el('div.toolbar', { hidden: true }, reasonChips);
   function renderReasonChips() {
     reasonBar.hidden = state.kind !== 'remove';
     clear(reasonChips);
     if (reasonBar.hidden) return;
     const options = [
-      { key: '', label: 'All reasons' },
+      { key: '', label: t("ui.all_reasons") },
       ...REMOVAL_REASONS,
       // Entries from before reasons existed; only worth offering if any.
       ...(state.reason === 'unspecified' || allEntries().some((a) => a.kind === 'remove' && !a.reason)
-        ? [{ key: 'unspecified', label: 'Unspecified' }]
+        ? [{ key: 'unspecified', label: t("ui.unspecified") }]
         : []),
     ];
     for (const r of options) {
@@ -140,7 +142,7 @@ export function historyView() {
           }
           render();
         },
-      }, r.label));
+      }, displayReason(r.key) || r.label));
     }
   }
 
@@ -172,13 +174,13 @@ export function historyView() {
       // moves to the search box rather than falling to <body>.
       search.focus();
     },
-  }, 'Clear filters');
+  }, t("ui.clear_filters"));
 
   root.append(
     el('div.view-head', {},
       el('div', {},
-        el('h1.view-title', {}, 'History'),
-        el('p.view-sub', {}, 'Every stock change, in order')
+        el('h1.view-title', {}, t("nav.history")),
+        el('p.view-sub', {}, t("ui.every_stock_change_in_order"))
       ),
       el('div.view-actions', {},
         el('button.btn.btn-secondary', { html: icon('fileDown', 16, 2), onclick: exportCSV }, ' Export')
@@ -188,7 +190,7 @@ export function historyView() {
       el('div.searchbox', { html: icon('search', 16, 2) }, search),
       el('div.select-wrap', { style: { minWidth: '170px' } }, productSelect),
       el('div.date-range', {},
-        el('span.date-end', {}, el('span.small.muted', {}, 'From'), fromInput),
+        el('span.date-end', {}, el('span.small.muted', {}, t("ui.from")), fromInput),
         el('span.date-end', {}, el('span.small.muted', {}, 'to'), toInput)
       ),
       clearBtn
@@ -215,7 +217,7 @@ export function historyView() {
     }
     const rows = filterActivity(mergeEntries(store.activity, ...Object.values(archived)), state);
     if (!rows.length) {
-      toast('Nothing to export yet', { icon: 'info' });
+      toast(t("ui.nothing_to_export_yet"), { icon: 'info' });
       return;
     }
     downloadFile(`inventory-history-${dateStamp()}.csv`,
@@ -272,10 +274,10 @@ export function historyView() {
     if (!rows.length) {
       listWrap.append(el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon(entries.length ? 'search' : 'history', 26) }),
-        el('h3', {}, entries.length ? 'No matching activity' : 'No activity yet'),
+        el('h3', {}, entries.length ? t("ui.no_matching_activity") : t("ui.no_activity_yet")),
         el('p', {}, entries.length
           ? 'Try a different search, type, or date range.'
-          : 'Receiving, removing, and recounting stock all show up here.')
+          : t("ui.receiving_removing_and_recounting_stock_all_show_up_here"))
       )));
     } else {
       for (const day of groupByDay(rows)) listWrap.append(dayCard(day));
@@ -318,8 +320,8 @@ export function historyView() {
     },
       el('span.item-ic', { html: icon(kindIcon(a.kind), 17) }),
       el('div.grow', {},
-        el('div.title', {}, a.name || kindLabel(a.kind)),
-        el('div.sub', {}, [activityLabel(a), paid, sold, a.note].filter(Boolean).join(' · '))
+        el('div.title', {}, a.name || displayKind(a.kind)),
+        el('div.sub', {}, [displayActivity(a), paid, sold, a.note].filter(Boolean).join(' · '))
       ),
       a.delta ? el('span.activity-delta', { className: `activity-delta ${a.delta > 0 ? 'pos' : 'neg'}` },
         `${a.delta > 0 ? '+' : ''}${formatQtyIn(a.delta, a.unit)}`) : null,
@@ -335,7 +337,7 @@ export function historyView() {
       append(wrap, [
         el('button.btn.btn-secondary', { type: 'button', disabled: loading, onclick: loadOlder },
           loading
-            ? 'Loading…'
+            ? t("ui.loading")
             : `Load ${monthLabel(pending[0].month)} (${formatQty(pending[0].count)} entr${pending[0].count === 1 ? 'y' : 'ies'})`),
       ]);
     } else if (loaded.length) {
