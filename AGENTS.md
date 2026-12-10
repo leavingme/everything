@@ -32,3 +32,11 @@ npm run build:shared
 - 普通构建使用上游 Puter SDK，共享构建使用恒泰 SDK。修改构建配置后，分别检查产物中的 SDK 入口。
 - 运行 `npm run dev:shared` 进行本地回环预览。用两个同租户测试账号核对读写、库存和操作人，并用外部租户及未登录请求检查拒绝行为。共享 API 通过 `npm run serve:shared` 启动，部署环境负责提供私有数据库和 Puter 配置。
 - 库存变更应验证并发扣减、重复提交、失败回滚和跨账号刷新。正式数据迁移前确认权威来源和备份。交付前执行 `git diff --check`，核对测试和构建结果。
+
+## 飞书文档
+
+- [飞书多维表格 1](https://hkhthair.feishu.cn/base/TvExboqz7a3JPssl2cZcHfDunYe?from=from_copylink)
+- [飞书多维表格 2](https://hkhthair.feishu.cn/base/FIpeb8BPeaeGhAsVihRcYp5pnpc?from=from_copylink)
+- [飞书知识库页面 1](https://hkhthair.feishu.cn/wiki/QruYwoul1il30FkoRKXcY4oAnkd?from=from_copylink)
+- [飞书知识库页面 2](https://hkhthair.feishu.cn/wiki/YVo2wSNRaiPfvKkVBVZciG7fn1f?from=from_copylink)
+- [飞书多维表格 3](https://hkhthair.feishu.cn/base/HNsgblcN3a10yes2ooQcb4kgn4d?from=from_copylink)
