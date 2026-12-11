@@ -65,9 +65,9 @@ export function mountShell(appRoot) {
   const viewWrap = el('div');
   const sharedToolbar = sharedInventory ? el('div.main-inner', {},
     el('div.toolbar', {},
-      el('span.grow', {}, language === 'zh-CN' ? '公司共享库存' : 'Company inventory'),
+      el('span.grow', {}, language === 'zh-CN' ? '公司共享库存' : t("shell.companyInventory")),
       el('button.btn.btn-ghost', { type: 'button', onclick: () => location.reload() },
-        language === 'zh-CN' ? '刷新库存' : 'Refresh inventory'),
+        language === 'zh-CN' ? '刷新库存' : t("shell.refreshInventory")),
     ),
   ) : null;
   /* tabindex -1: navigation moves focus here — see renderRoute. */
@@ -85,7 +85,7 @@ export function mountShell(appRoot) {
         onclick: async () => {
           const ok = await confirmDialog({
             title: t("ui.start_fresh_question"),
-            message: 'All sample data is removed and you set up your own inventory from scratch.',
+            message: t("shell.allSampleDataIsRemovedAndYou"),
             confirmLabel: t("ui.wipe_sample_data"),
           });
           if (!ok) return;
@@ -93,7 +93,7 @@ export function mountShell(appRoot) {
             await wipeSampleData(store);
           } catch (err) {
             console.error(err);
-            toast('Couldn’t wipe. Check your connection', { icon: 'wifiOff' });
+            toast(t("shell.couldntWipeCheckYourConnection"), { icon: 'wifiOff' });
             return;
           }
           openOnboarding();
@@ -144,7 +144,7 @@ export function mountShell(appRoot) {
       coverageDays: store.settings.coverageDays,
     }).length;
     if (!n) return null;
-    const label = `${n} product${n === 1 ? '' : 's'} to reorder`;
+    const label = t(n === 1 ? 'shell.productToReorder_one' : 'shell.productToReorder_other', { count: n });
     return el('span.nav-badge', { role: 'img', 'aria-label': label, title: label },
       n > 99 ? '99+' : String(n));
   }

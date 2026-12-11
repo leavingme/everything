@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Barcode label sheets. Pick products (the products view's selection),
  * choose a layout — a few Avery-style grids plus a single-label size
@@ -23,35 +24,35 @@ import { isCountUnit } from '../lib/units.js';
  */
 const LAYOUTS = [
   {
-    key: '5160', name: 'Sheet of 30: Avery 5160 (Letter)',
+    key: '5160', name: t("labelform.sheetOf30Avery5160Letter"),
     page: 'letter', margin: '0.5in 0.19in', cols: 3,
     w: '2.625in', h: '1in', colGap: '0.125in', rowGap: '0',
   },
   {
-    key: 'l7160', name: 'Sheet of 21: Avery L7160 (A4)',
+    key: 'l7160', name: t("labelform.sheetOf21AveryL7160A4"),
     page: 'A4', margin: '15.1mm 7.2mm', cols: 3,
     w: '63.5mm', h: '38.1mm', colGap: '2.5mm', rowGap: '0',
   },
   {
-    key: '5163', name: 'Sheet of 10: Avery 5163 (Letter)',
+    key: '5163', name: t("labelform.sheetOf10Avery5163Letter"),
     page: 'letter', margin: '0.5in 0.16in', cols: 2,
     w: '4in', h: '2in', colGap: '0.19in', rowGap: '0',
   },
   {
-    key: 'roll', name: 'Roll labels: 2.25 × 1.25 in, one per label',
+    key: 'roll', name: t("labelform.rollLabels225125InOnePer"),
     page: '2.25in 1.25in', margin: '0', cols: 1,
     w: '2.25in', h: '1.25in', colGap: '0', rowGap: '0',
   },
 ];
 
 const FIELDS = [
-  { key: 'name', label: 'Name', default: true },
+  { key: 'name', label: t("labelform.name"), default: true },
   { key: 'sku', label: 'SKU', default: true },
-  { key: 'price', label: 'Price', default: false },
+  { key: 'price', label: t("labelform.price"), default: false },
   // Where the thing goes — the one field a shelf label most needs and
   // the labels never had.
-  { key: 'bin', label: 'Bin', default: false },
-  { key: 'barcode', label: 'Barcode', default: true },
+  { key: 'bin', label: t("ui.bin"), default: false },
+  { key: 'barcode', label: t("ui.barcode"), default: true },
 ];
 
 export function openLabelForm(productIds, { onSaved } = {}) {
@@ -76,11 +77,11 @@ export function openLabelForm(productIds, { onSaved } = {}) {
   });
 
   const layoutSelect = el('select.select', {
-    'aria-label': 'Label layout',
+    'aria-label': t("labelform.labelLayout"),
     onchange: () => { layout = LAYOUTS.find((l) => l.key === layoutSelect.value) || LAYOUTS[0]; },
   }, LAYOUTS.map((l) => el('option', { value: l.key }, l.name)));
 
-  const fieldChips = el('div.chips', { role: 'group', 'aria-label': 'What goes on the label' });
+  const fieldChips = el('div.chips', { role: 'group', 'aria-label': t("labelform.whatGoesOnTheLabel") });
   function renderFieldChips() {
     clear(fieldChips);
     for (const f of FIELDS) {
@@ -100,10 +101,10 @@ export function openLabelForm(productIds, { onSaved } = {}) {
     }
   }
 
-  const copiesSeg = el('div.segmented', { role: 'group', 'aria-label': 'Copies per product' },
+  const copiesSeg = el('div.segmented', { role: 'group', 'aria-label': t("labelform.copiesPerProduct") },
     [
-      { key: 'product', label: 'One per product' },
-      { key: 'unit', label: 'One per unit on hand' },
+      { key: 'product', label: t("labelform.onePerProduct") },
+      { key: 'unit', label: t("labelform.onePerUnitOnHand") },
     ].map((o) => el('button', {
       type: 'button',
       'aria-pressed': String(copiesMode === o.key),
@@ -126,11 +127,11 @@ export function openLabelForm(productIds, { onSaved } = {}) {
   }
 
   const totalLine = el('p.hint', { 'aria-live': 'polite' });
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Print labels');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("labelform.printLabels"));
 
   function update() {
     const total = products.reduce((n, p) => n + copiesFor(p), 0);
-    totalLine.textContent = `${total} label${total === 1 ? '' : 's'} across ${products.length} product${products.length === 1 ? '' : 's'}.`;
+    totalLine.textContent = t("labelform.labelAcrossProduct", { count: total, products: products.length });
     submit.disabled = include.size === 0;
   }
 
@@ -148,7 +149,7 @@ export function openLabelForm(productIds, { onSaved } = {}) {
   function labelCell(p) {
     const code = codeForProduct(p);
     const svg = include.has('barcode') && code && encodable(code)
-      ? barcodeSVG(code, { label: `Barcode for ${p.name}` })
+      ? barcodeSVG(code, { label: t("labelform.barcodeFor", { name: p.name }) })
       : null;
     const meta = [
       include.has('sku') && p.sku ? p.sku : null,
@@ -201,30 +202,30 @@ export function openLabelForm(productIds, { onSaved } = {}) {
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast('Couldn’t prepare the labels. Check your connection', { icon: 'wifiOff' });
+        toast(t("labelform.couldntPrepareTheLabelsCheckYourConnection"), { icon: 'wifiOff' });
       }
     },
   },
     el('div.field', {},
-      el('label', { htmlFor: 'label-layout' }, 'Layout'),
+      el('label', { htmlFor: 'label-layout' }, t("labelform.layout")),
       el('div.select-wrap', {}, Object.assign(layoutSelect, { id: 'label-layout' }))
     ),
     el('div.field', {},
-      el('label', {}, 'On the label'),
+      el('label', {}, t("labelform.onTheLabel")),
       fieldChips
     ),
     el('div.field', {},
-      el('label', {}, 'Copies'),
+      el('label', {}, t("labelform.copies")),
       copiesSeg,
-      el('p.hint', {}, 'One per product for shelf edges; one per unit for labelling items.')
+      el('p.hint', {}, t("labelform.onePerProductForShelfEdgesOne"))
     ),
     uncoded.length
       ? el('p.form-banner', {},
-        el('span', {}, `${uncoded.length} product${uncoded.length === 1 ? ' has' : 's have'} no barcode or SKU; printing assigns internal codes (INV-…) so the labels scan.`))
+        el('span', {}, t(uncoded.length === 1 ? 'labelform.productNoBarcodeOrSkuPrintingAssigns_one' : 'labelform.productNoBarcodeOrSkuPrintingAssigns_other', { count: uncoded.length })))
       : null,
     unencodable.length
       ? el('p.form-banner', {},
-        el('span', {}, `${unencodable.length} product${unencodable.length === 1 ? '' : 's'} carr${unencodable.length === 1 ? 'ies' : 'y'} characters Code 128 can’t encode; those labels print without bars.`))
+        el('span', {}, t(unencodable.length === 1 ? 'labelform.productCarrCharactersCode128CantEncode_one' : 'labelform.productCarrCharactersCode128CantEncode_other', { count: unencodable.length })))
       : null,
     totalLine,
     submit
@@ -232,5 +233,5 @@ export function openLabelForm(productIds, { onSaved } = {}) {
 
   renderFieldChips();
   update();
-  const modal = openModal({ title: 'Print barcode labels', content: form });
+  const modal = openModal({ title: t("labelform.printBarcodeLabels"), content: form });
 }

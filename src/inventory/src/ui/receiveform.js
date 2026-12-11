@@ -139,7 +139,7 @@ export function openReceiveForm(orderId, { onSaved } = {}) {
           modal.close();
           onSaved?.();
         } else submit.disabled = false;
-        toast(err?.message === 'Order not found'
+        toast(err?.message === t("receiveform.orderNotFound")
           ? t('purchase.orderMissing')
           : (language === 'en' && err?.message) || t('ui.couldnt_receive_check_your_connection'), { icon: 'wifiOff' });
       }

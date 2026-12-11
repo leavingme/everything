@@ -1,9 +1,9 @@
-import { t } from '../i18n/index.js';
+import { language, t } from '../i18n/index.js';
 import { el, clear } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
 import { inventoryStats, alertProducts, STATUS_LABELS } from '../lib/inventory.js';
-import { stocktakeProgress } from '../lib/stocktake.js';
+import { stocktakeProgress, displayStocktakeScope } from '../lib/stocktake.js';
 import { expiringProducts, lotDateLabel } from '../lib/lots.js';
 import { kindIcon } from '../lib/activity.js';
 import { displayActivity } from '../ui/activity.js';
@@ -60,7 +60,7 @@ function renderInto(root) {
       el('div.grow', {},
         el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, t("ui.take_out_in_progress")),
         el('div.small.muted', {},
-          `${lines} line${lines === 1 ? '' : 's'} in the basket · started ${timeAgo(store.takeout.startedAt)}`)
+          t(lines === 1 ? 'dashboard.lineInTheBasketStarted_one' : 'dashboard.lineInTheBasketStarted_other', { lines: lines, time: timeAgo(store.takeout.startedAt) }))
       ),
       el('a.btn.btn-primary', { href: '#/takeout' }, t("ui.resume"))
     )));
@@ -74,7 +74,11 @@ function renderInto(root) {
       el('div.grow', {},
         el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, t("ui.stocktake_in_progress")),
         el('div.small.muted', {},
-          `${store.stocktake.scope.label} · ${formatQty(progress.counted)} of ${formatQty(progress.total)} counted · started ${timeAgo(store.stocktake.startedAt)}`)
+          t('dashboard.stocktakeProgress', {
+            scope: displayStocktakeScope(store.stocktake.scope),
+            progress: t('stocktake.ofCounted', { count: formatQty(progress.counted), total: formatQty(progress.total) }),
+            time: timeAgo(store.stocktake.startedAt),
+          }))
       ),
       el('a.btn.btn-primary', { href: '#/stocktake' }, t("ui.resume"))
     )));
@@ -83,10 +87,10 @@ function renderInto(root) {
   /* Stat tiles */
   root.append(el('div.stat-grid', {},
     stat('package', t("nav.products"), formatQty(stats.products),
-      `${formatQty(stats.units)} ${unitLabel(EACH, stats.units)} on hand${stats.measured ? ` · ${formatQty(stats.measured)} measured` : ''}`),
+      `${t('dashboard.onHand', { count: formatQty(stats.units), unit: unitLabel(EACH, stats.units) })}${stats.measured ? ` · ${t('dashboard.measured', { count: formatQty(stats.measured) })}` : ''}`),
     stat('boxes', t("ui.stock_value"), formatMoney(stats.value, s.currency), t("ui.at_purchase_cost")),
-    stat('alert', t("ui.low_stock"), formatQty(stats.low), stats.low ? 'At or below threshold' : 'All above thresholds', stats.low ? 'attention' : ''),
-    stat('circleAlert', t("ui.out_of_stock"), formatQty(stats.out), stats.out ? 'Restock needed' : 'Nothing missing', stats.out ? 'critical' : '')
+    stat('alert', t("ui.low_stock"), formatQty(stats.low), stats.low ? t("dashboard.atOrBelowThreshold") : t("dashboard.allAboveThresholds"), stats.low ? 'attention' : ''),
+    stat('circleAlert', t("ui.out_of_stock"), formatQty(stats.out), stats.out ? t("dashboard.restockNeeded") : t("dashboard.nothingMissing"), stats.out ? 'critical' : '')
   ));
 
   /* Getting started (empty state) */
@@ -94,10 +98,10 @@ function renderInto(root) {
     root.append(
       el('h2.section-title', {}, t("ui.get_started")),
       el('div.item-list', {},
-        starterRow('plus', t("ui.add_your_first_product"), 'Name, SKU, cost, and where it lives', () => openProductForm()),
-        starterRow('fileUp', t("ui.import_a_csv"), 'Bring an existing sheet; columns are detected automatically', () => openImporter()),
-        starterRow('pin', t("ui.create_locations"), 'Warehouse, storefront, shelf, or bin', () => openLocationForm()),
-        starterRow('truck', t("ui.add_suppliers"), 'Keep contacts and order notes at hand', () => openSupplierForm())
+        starterRow('plus', t("ui.add_your_first_product"), t("dashboard.nameSkuCostAndWhereItLives"), () => openProductForm()),
+        starterRow('fileUp', t("ui.import_a_csv"), t("dashboard.bringAnExistingSheetColumnsAreDetected"), () => openImporter()),
+        starterRow('pin', t("ui.create_locations"), t("dashboard.warehouseStorefrontShelfOrBin"), () => openLocationForm()),
+        starterRow('truck', t("ui.add_suppliers"), t("dashboard.keepContactsAndOrderNotesAtHand"), () => openSupplierForm())
       )
     );
     return;
@@ -114,10 +118,10 @@ function renderInto(root) {
       el('span.item-ic.warn', { html: icon('move', 18) }),
       el('div.grow', {},
         el('div', { style: { fontWeight: 600, fontSize: '14.5px' } },
-          `${formatQty(short.length)} ${short.length === 1 ? 'place is' : 'places are'} below minimum`),
+          t(short.length === 1 ? 'dashboard.belowMinimum_one' : 'dashboard.belowMinimum_other', { count: formatQty(short.length) })),
         el('div.small.muted', {}, [
-          movable ? `${formatQty(movable)} can be filled from stock you already have` : 'nothing on hand to move',
-          shortTotals.buyRows ? `${formatQty(shortTotals.buyRows)} need buying` : null,
+          movable ? t("dashboard.canBeFilledFromStockYouAlready", { quantity: formatQty(movable) }) : t("dashboard.nothingOnHandToMove"),
+          shortTotals.buyRows ? t("dashboard.needBuying", { count: formatQty(shortTotals.buyRows) }) : null,
         ].filter(Boolean).join(' · '))
       ),
       el('a.btn.btn-secondary', { href: '#/locations' }, t("ui.replenish"))
@@ -135,7 +139,7 @@ function renderInto(root) {
         el('span.item-ic.ok', { html: icon('check', 19) }),
         el('div.grow', {},
           el('div', { style: { fontWeight: 600, fontSize: '14.5px' } }, t("ui.all_stocked_up")),
-          el('div.small.muted', {}, 'No products are at or below their low-stock threshold.')
+          el('div.small.muted', {}, t("dashboard.noProductsAreAtOrBelowTheir"))
         )
       )
     ));
@@ -166,7 +170,7 @@ function renderInto(root) {
             el('a.cell-link', { href: productHref(p.id) }, el('div.title', {}, p.name)),
             el('div.sub', {}, [
               STATUS_LABELS[status],
-              inbound ? `${formatQtyIn(inbound, p.unit)} on order` : null,
+              inbound ? t("dashboard.onOrder", { quantity: formatQtyIn(inbound, p.unit) }) : null,
               loc?.name,
               p.sku,
             ].filter(Boolean).join(' · '))
@@ -176,13 +180,13 @@ function renderInto(root) {
             ? el('span.badge.ordered', { title: t("ui.an_open_order_covers_this") }, t("ui.ordered"))
             : el('button.btn.btn-secondary', {
               style: { padding: '6px 12px', fontSize: '13px' },
-              'aria-label': `Restock ${p.name}`,
+              'aria-label': t("dashboard.restock", { name: p.name }),
               onclick: () => openStockForm(p.id, { mode: 'add' }),
             }, t("ui.restock"))
         );
       }),
       alerts.length > 6 && el('a.item-row', { href: '#/reorder', style: { justifyContent: 'center', color: 'var(--accent-text)', fontWeight: 600, fontSize: '13.5px' } },
-        `View all ${alerts.length} in Reorder`)
+        t("dashboard.viewAllInReorder", { count: alerts.length }))
     ));
   }
 
@@ -200,20 +204,20 @@ function renderInto(root) {
           el('div.title', {}, p.name),
           el('div.sub', {}, [
             expired > 0 ? `${qtyWithUnit(expired, p.unit)} expired` : null,
-            soon > 0 ? `${qtyWithUnit(soon, p.unit)} expiring within 30 days` : null,
-            expired <= 0 && soonest ? `earliest ${lotDateLabel(soonest)}` : null,
+            soon > 0 ? t("dashboard.expiringWithin30Days", { quantity: qtyWithUnit(soon, p.unit) }) : null,
+            expired <= 0 && soonest ? t("dashboard.earliest", { date: lotDateLabel(soonest) }) : null,
             formatMoney(value, s.currency),
           ].filter(Boolean).join(' · '))
         ),
         el('button.btn.btn-secondary', {
           style: { padding: '6px 12px', fontSize: '13px' },
-          'aria-label': `Remove expiring stock of ${p.name}`,
+          'aria-label': t("dashboard.removeExpiringStockOf", { name: p.name }),
           // Straight into a write-off, pre-tagged as expired.
           onclick: () => openStockForm(p.id, { mode: 'remove', reason: 'expired' }),
-        }, 'Remove…')
+        }, t("dashboard.remove"))
       )),
       expiring.length > 6 && el('a.item-row', { href: '#/products?status=expiring', style: { justifyContent: 'center', color: 'var(--accent-text)', fontWeight: 600, fontSize: '13.5px' } },
-        `View all ${expiring.length} in Products`)
+        t("dashboard.viewAllInProducts", { count: expiring.length }))
     ));
   }
 
@@ -264,7 +268,6 @@ function starterRow(ic, title, sub, onclick) {
 
 function greeting() {
   const h = new Date().getHours();
-  const day = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const part = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
-  return `Good ${part}. ${day}.`;
+  const day = new Date().toLocaleDateString(language, { weekday: 'long', month: 'long', day: 'numeric' });
+  return t(h < 12 ? 'dashboard.morning' : h < 18 ? 'dashboard.afternoon' : 'dashboard.evening', { day });
 }

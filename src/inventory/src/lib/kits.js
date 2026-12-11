@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Kits and bundles: one product made of others.
  *
@@ -28,8 +29,8 @@ import { roundQty, isCountUnit, qtyValue } from './units.js';
 import { round2, asList } from './util.js';
 
 export const KIT_MODES = [
-  { key: 'build', label: 'Build it', hint: 'Make it ahead of time: components out, kit in' },
-  { key: 'sell', label: 'Sell as a kit', hint: 'Holds no stock of its own; selling one removes its components' },
+  { key: 'build', label: t("kits.buildIt"), hint: t("kits.makeItAheadOfTimeComponentsOut") },
+  { key: 'sell', label: t("kits.sellAsAKit"), hint: t("kits.holdsNoStockOfItsOwnSelling") },
 ];
 
 const MODES = new Set(KIT_MODES.map((m) => m.key));
@@ -160,7 +161,7 @@ export function kitUnitCost(product, products = []) {
 /** "2 × Coffee beans, 1 × Cup" — a recipe in one line. */
 export function recipeSummary(product, products = []) {
   return componentRows(product, products)
-    .map((row) => `${formatCount(row.qty, row.product?.unit)} × ${row.product?.name || 'deleted product'}`)
+    .map((row) => `${formatCount(row.qty, row.product?.unit)} × ${row.product?.name || t("kits.deletedProduct")}`)
     .join(', ');
 }
 

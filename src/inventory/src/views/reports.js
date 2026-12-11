@@ -17,7 +17,7 @@ import {
   salesRows, salesTotals, topEarners, untrackedSales,
 } from '../lib/reports.js';
 import { displayReason } from '../ui/activity.js';
-import { stocktakeHistory, countVarianceTotals } from '../lib/stocktake.js';
+import { stocktakeHistory, countVarianceTotals, displayStocktakeScope } from '../lib/stocktake.js';
 import { inventoryStats, activeProducts } from '../lib/inventory.js';
 import { EACH, formatQtyIn, isCountUnit, unitLabel } from '../lib/units.js';
 import { formatMoney, formatQty, timeAgo, downloadFile, dateStamp } from '../lib/util.js';
@@ -428,10 +428,7 @@ function quantityAndUnit(quantity, unit = EACH) {
 }
 
 function displayCount(record) {
-  const recorded = record.scope?.label;
-  const scope = !recorded || (recorded === 'Everything' && !record.scope.category && record.scope.locationId == null)
-    ? t('ui.everything')
-    : recorded;
+  const scope = displayStocktakeScope(record.scope);
   return `${scope} · ${shortDateFormat.format(new Date(Number(record.committedAt) || Date.now()))}`;
 }
 

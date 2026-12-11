@@ -29,10 +29,10 @@ const THEMES = [
  * what the snapshot sits in front of.
  */
 const SNAPSHOT_REASONS = {
-  erase: 'before erasing all data',
-  import: 'before a CSV import',
-  restore: 'before restoring a backup',
-  stocktake: 'before applying a stocktake',
+  erase: t("settings.beforeErasingAllData"),
+  import: t("settings.beforeACsvImport"),
+  restore: t("settings.beforeRestoringABackup"),
+  stocktake: t("settings.beforeApplyingAStocktake"),
 };
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -101,7 +101,7 @@ function renderInto(root) {
      focus loss). */
   const exportSubText = () => {
     const n = store.products.length;
-    return `${formatQty(n)} product${n === 1 ? '' : 's'}, re-importable`;
+    return t(n === 1 ? 'settings.productReimportable_one' : 'settings.productReimportable_other', { count: formatQty(n) });
   };
   const exportCount = el('span', {}, exportSubText());
   const backupList = el('div.settings-list');
@@ -154,17 +154,18 @@ function renderInto(root) {
     }
   }
 
+  const currencyNames = new Intl.DisplayNames([language], { type: 'currency' });
   const currencySelect = el('select.select', {
     id: 'set-currency',
     'aria-label': t("ui.currency"),
     onchange: async () => {
       // Like the theme and threshold rows: a failed save goes back to
       // showing what the account actually holds, not what was picked.
-      if (!await saveSettings({ currency: currencySelect.value }, 'Currency updated')) {
+      if (!await saveSettings({ currency: currencySelect.value }, t("settings.currencyUpdated"))) {
         currencySelect.value = store.settings.currency;
       }
     },
-  }, CURRENCIES.map((c) => el('option', { value: c.code, selected: c.code === s.currency }, `${c.code} - ${c.name}`)));
+  }, CURRENCIES.map((c) => el('option', { value: c.code, selected: c.code === s.currency }, `${c.code} - ${language === 'en' ? c.name : currencyNames.of(c.code)}`)));
 
   const lowInput = el('input.input', {
     id: 'set-lowstock',
@@ -174,7 +175,7 @@ function renderInto(root) {
     onchange: async () => {
       const n = lowInput.valueAsNumber;
       if (!Number.isFinite(n) || n < 0) { lowInput.value = String(store.settings.defaultLowStock); return; }
-      const ok = await saveSettings({ defaultLowStock: Math.round(n) }, 'Default threshold updated');
+      const ok = await saveSettings({ defaultLowStock: Math.round(n) }, t("settings.defaultThresholdUpdated"));
       // Show what the account actually holds, not what was typed at it.
       if (!ok) lowInput.value = String(store.settings.defaultLowStock);
     },
@@ -193,7 +194,7 @@ function renderInto(root) {
     onchange: async () => {
       const n = safetyInput.valueAsNumber;
       if (!Number.isFinite(n) || n < 0) { safetyInput.value = String(store.settings.safetyDays); return; }
-      const ok = await saveSettings({ safetyDays: Math.min(365, Math.round(n)) }, 'Safety days updated');
+      const ok = await saveSettings({ safetyDays: Math.min(365, Math.round(n)) }, t("settings.safetyDaysUpdated"));
       safetyInput.value = String(store.settings.safetyDays);
       if (!ok) return;
     },
@@ -207,7 +208,7 @@ function renderInto(root) {
     onchange: async () => {
       const n = coverageInput.valueAsNumber;
       if (!Number.isFinite(n) || n < 0) { coverageInput.value = String(store.settings.coverageDays); return; }
-      const ok = await saveSettings({ coverageDays: Math.min(365, Math.round(n)) }, 'Coverage horizon updated');
+      const ok = await saveSettings({ coverageDays: Math.min(365, Math.round(n)) }, t("settings.coverageHorizonUpdated"));
       coverageInput.value = String(store.settings.coverageDays);
       if (!ok) return;
     },
@@ -247,32 +248,32 @@ function renderInto(root) {
       el('div.settings-row.row-stacks', {},
         el('div.grow', {},
           el('label.title', { htmlFor: 'set-currency' }, t("ui.currency")),
-          el('div.sub', {}, 'Used for costs, prices, and stock value')
+          el('div.sub', {}, t("settings.usedForCostsPricesAndStockValue"))
         ),
         el('div.select-wrap.settings-control', {}, currencySelect)
       ),
       el('div.settings-row.row-stacks', {},
         el('div.grow', {},
-          el('label.title', { htmlFor: 'set-lowstock' }, 'Default low-stock threshold'),
-          el('div.sub', {}, 'Products without their own threshold alert at this count')
+          el('label.title', { htmlFor: 'set-lowstock' }, t("settings.defaultLowstockThreshold")),
+          el('div.sub', {}, t("settings.productsWithoutTheirOwnThresholdAlertAt"))
         ),
         lowInput
       )
     ),
 
-    el('h2.section-title', {}, 'Reorder planning'),
+    el('h2.section-title', {}, t("settings.reorderPlanning")),
     el('div.settings-list', {},
       el('div.settings-row.row-stacks', {},
         el('div.grow', {},
-          el('label.title', { htmlFor: 'set-safety' }, 'Safety days'),
-          el('div.sub', {}, 'Added to the supplier’s lead time when a reorder point is suggested, and what counts as “running out soon”')
+          el('label.title', { htmlFor: 'set-safety' }, t("settings.safetyDays")),
+          el('div.sub', {}, t("settings.addedToTheSuppliersLeadTimeWhen"))
         ),
         safetyInput
       ),
       el('div.settings-row.row-stacks', {},
         el('div.grow', {},
-          el('label.title', { htmlFor: 'set-coverage' }, 'Coverage horizon'),
-          el('div.sub', {}, 'Days of demand a suggested order aims to carry. 0 keeps suggesting twice the threshold')
+          el('label.title', { htmlFor: 'set-coverage' }, t("settings.coverageHorizon")),
+          el('div.sub', {}, t("settings.daysOfDemandASuggestedOrderAims"))
         ),
         coverageInput
       )
@@ -297,25 +298,25 @@ function renderInto(root) {
     el('h2.section-title', {}, t("ui.backup_restore")),
     backupList,
     el('p.small.muted', { style: { margin: '8px 4px 0' } },
-      'A backup holds everything a CSV can’t: history, settings, and supplier and location details.'),
+      t("settings.aBackupHoldsEverythingACsvCant")),
 
     el('h2.section-title', {}, t("ui.danger_zone")),
     el('div.settings-list', {},
-      settingsButton('trash', t("ui.erase_all_data"), 'Removes every product, location, and supplier', async () => {
+      settingsButton('trash', t("ui.erase_all_data"), t("settings.removesEveryProductLocationAndSupplier"), async () => {
         const ok = await confirmDialog({
-          title: 'Erase everything?',
-          message: 'Products, locations, suppliers, and history are cleared from your inventory. A safety snapshot and recovery history stay in your account, so you can restore from this page afterwards.',
+          title: t("settings.eraseEverything"),
+          message: t("settings.productsLocationsSuppliersAndHistoryAreCleared"),
           confirmLabel: t("ui.erase_all_data"),
         });
         if (!ok) return;
         try {
           await store.wipeAll();
           await store.updateSettings({ onboarded: false });
-          toast('All data erased', { icon: 'trash' });
+          toast(t("settings.allDataErased"), { icon: 'trash' });
           location.hash = '#/';
         } catch (err) {
           console.error(err);
-          toast(err.message || 'Couldn’t erase. Check your connection', { icon: 'wifiOff' });
+          toast(err.message || t("settings.couldntEraseCheckYourConnection"), { icon: 'wifiOff' });
         }
       }, { danger: true })
     )
@@ -340,9 +341,9 @@ function renderInto(root) {
     const snap = store.latestSnapshot();
     const snapProducts = snap?.counts?.products || 0;
     append(backupList, [
-      settingsButton('download', t("ui.download_backup"), 'One JSON file with everything in this account', async () => {
+      settingsButton('download', t("ui.download_backup"), t("settings.oneJsonFileWithEverythingInThis"), async () => {
         if (!store.hasData) {
-          toast('Nothing to back up yet', { icon: 'info' });
+          toast(t("settings.nothingToBackUpYet"), { icon: 'info' });
           return;
         }
         let archives;
@@ -352,16 +353,16 @@ function renderInto(root) {
           archives = await store.loadAllArchives();
         } catch (err) {
           console.error(err);
-          toast('Couldn’t load older history for the backup. Check your connection and try again', { icon: 'wifiOff' });
+          toast(t("settings.couldntLoadOlderHistoryForTheBackup"), { icon: 'wifiOff' });
           return;
         }
         downloadFile(backupFilename(), JSON.stringify(buildBackup(store, Date.now(), archives), null, 2), 'application/json');
-        toast('Backup downloaded', { icon: 'download' });
+        toast(t("settings.backupDownloaded"), { icon: 'download' });
       }),
-      settingsButton('upload', t("ui.restore_from_backup"), 'Replaces everything with a backup file', () => restoreInput.click()),
-      snap && settingsButton('rotateCcw', 'Restore automatic snapshot',
-        `${cap(timeAgo(snap.at))}, ${SNAPSHOT_REASONS[snap.reason] || 'saved automatically'}`
-          + ` · ${formatQty(snapProducts)} product${snapProducts === 1 ? '' : 's'}`,
+      settingsButton('upload', t("ui.restore_from_backup"), t("settings.replacesEverythingWithABackupFile"), () => restoreInput.click()),
+      snap && settingsButton('rotateCcw', t("settings.restoreAutomaticSnapshot"),
+        `${cap(timeAgo(snap.at))}, ${SNAPSHOT_REASONS[snap.reason] || t("settings.savedAutomatically")}`
+          + t(snapProducts === 1 ? 'settings.product_one' : 'settings.product_other', { count: formatQty(snapProducts) }),
         () => restoreSnapshot(snap)),
     ]);
   }
@@ -373,7 +374,7 @@ function renderInto(root) {
     try {
       parsed = JSON.parse(await file.text());
     } catch {
-      toast('That file isn’t valid JSON', { icon: 'circleAlert' });
+      toast(t("settings.thatFileIsntValidJson"), { icon: 'circleAlert' });
       return;
     }
     const res = validateBackup(parsed);
@@ -381,10 +382,10 @@ function renderInto(root) {
       toast(res.error, { icon: 'circleAlert' });
       return;
     }
-    const made = res.exportedAt ? ` Made ${new Date(res.exportedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}.` : '';
+    const made = res.exportedAt ? t("settings.made", { date: new Date(res.exportedAt).toLocaleDateString(language, { month: 'short', day: 'numeric', year: 'numeric' }) }) : '';
     const ok = await confirmDialog({
-      title: 'Restore this backup?',
-      message: `${describeBackup(res.data)}.${made} Everything currently in your account is replaced. A snapshot of it is kept first.`,
+      title: t("settings.restoreThisBackup"),
+      message: t("settings.everythingCurrentlyInYourAccountIsReplaced", { summary: describeBackup(res.data), date: made }),
       confirmLabel: t("ui.restore"),
       danger: false,
     });
@@ -395,12 +396,12 @@ function renderInto(root) {
   async function restoreSnapshot(snap) {
     const data = await store.readSnapshot(snap.id);
     if (!data) {
-      toast('That snapshot is no longer available', { icon: 'circleAlert' });
+      toast(t("settings.thatSnapshotIsNoLongerAvailable"), { icon: 'circleAlert' });
       return;
     }
     const ok = await confirmDialog({
-      title: 'Restore the snapshot?',
-      message: `Your data as it was ${timeAgo(snap.at)}, ${SNAPSHOT_REASONS[snap.reason] || 'saved automatically'}: ${describeBackup(data)}. Everything currently in your account is replaced.`,
+      title: t("settings.restoreTheSnapshot"),
+      message: t("settings.yourDataAsItWasEverythingCurrently", { time: timeAgo(snap.at), reason: SNAPSHOT_REASONS[snap.reason] || t("settings.savedAutomatically"), summary: describeBackup(data) }),
       confirmLabel: t("ui.restore"),
       danger: false,
     });
@@ -412,7 +413,7 @@ function renderInto(root) {
     try {
       await store.restoreBackup(data);
       applyTheme(store.settings.theme || 'system');
-      toast('Backup restored', { icon: 'rotateCcw' });
+      toast(t("settings.backupRestored"), { icon: 'rotateCcw' });
       location.hash = '#/';
     } catch (err) {
       console.error(err);

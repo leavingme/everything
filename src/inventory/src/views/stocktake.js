@@ -12,9 +12,9 @@ import { store } from '../lib/store.js';
 import {
   buildStocktakeRows, stocktakeProgress, stocktakeRowByCode,
   stocktakeVariances, varianceTotals, sortStocktakeRows, hasBinCodes,
-  STOCKTAKE_SORTS, stocktakeHistory, countVarianceTotals,
+  STOCKTAKE_SORTS, stocktakeHistory, countVarianceTotals, displayStocktakeScope,
 } from '../lib/stocktake.js';
-import { NO_LOCATION, UNASSIGNED, UNASSIGNED_LABEL } from '../lib/stock.js';
+import { NO_LOCATION, UNASSIGNED } from '../lib/stock.js';
 import { categoriesOf } from '../lib/inventory.js';
 import { isCountUnit, formatQtyIn, unitLabel } from '../lib/units.js';
 import { formatMoney, formatQty, timeAgo, debounce, downloadFile, dateStamp } from '../lib/util.js';
@@ -171,9 +171,9 @@ export function stocktakeView() {
       el('h2.section-title', {}, t("ui.past_counts"), el('span.badge', {}, String(records.length))),
       el('div.card', {},
         el('p.small.muted', { style: { marginBottom: '10px' } }, [
-          `${records.length} count${records.length === 1 ? '' : 's'} on record`,
-          totals.short ? `${formatMoney(totals.short, currency)} short in total` : null,
-          totals.over ? `${formatMoney(totals.over, currency)} found` : null,
+          t(records.length === 1 ? 'stocktake.countOnRecord_one' : 'stocktake.countOnRecord_other', { count: records.length }),
+          totals.short ? t("stocktake.shortInTotal", { value: formatMoney(totals.short, currency) }) : null,
+          totals.over ? t("stocktake.found", { value: formatMoney(totals.over, currency) }) : null,
         ].filter(Boolean).join(' · ')),
         el('div.item-list', {}, records.slice(0, 10).map((record) => el('button.item-row', {
           type: 'button',
@@ -184,12 +184,12 @@ export function stocktakeView() {
             html: icon('clipboard', 17),
           }),
           el('div.grow', {},
-            el('div.title', {}, record.scope?.label || t("ui.everything")),
+            el('div.title', {}, displayStocktakeScope(record.scope)),
             el('div.sub', {}, [
-              new Date(record.committedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
-              `${formatQty(record.counted)} counted`,
-              record.skipped ? `${formatQty(record.skipped)} skipped` : null,
-              record.varied ? `${formatQty(record.varied)} differed` : 'everything matched',
+              new Date(record.committedAt).toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric' }),
+              t("stocktake.counted", { count: formatQty(record.counted) }),
+              record.skipped ? t("stocktake.skipped", { count: formatQty(record.skipped) }) : null,
+              record.varied ? t("stocktake.differed", { count: formatQty(record.varied) }) : t("stocktake.everythingMatched"),
             ].filter(Boolean).join(' · '))
           ),
           el('strong', { style: { color: record.value < 0 ? 'var(--danger)' : (record.value > 0 ? 'var(--ok-text)' : null) } },
@@ -197,7 +197,7 @@ export function stocktakeView() {
           el('span', { html: icon('chevR', 16), style: { color: 'var(--ink-3)' } })
         ))),
         records.length > 10
-          ? el('p.small.muted', { style: { marginTop: '10px' } }, `Showing the 10 most recent of ${records.length}.`)
+          ? el('p.small.muted', { style: { marginTop: '10px' } }, t("stocktake.showingThe10MostRecentOf", { count: records.length }))
           : null
       )
     );
@@ -210,18 +210,18 @@ export function stocktakeView() {
     const content = el('div', {},
       el('p.confirm-message', {}, [
         t('stocktake.countedOn', {
-          scope: record.scope?.label || t("ui.everything"),
+          scope: displayStocktakeScope(record.scope),
           date: new Date(record.committedAt).toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric' }),
         }),
-        `${formatQty(record.counted)} of ${formatQty(record.total)} counted`,
-        record.skipped ? `${formatQty(record.skipped)} skipped` : null,
+        t("stocktake.ofCounted", { count: formatQty(record.counted), total: formatQty(record.total) }),
+        record.skipped ? t("stocktake.skipped", { count: formatQty(record.skipped) }) : null,
       ].filter(Boolean).join(' · ')),
       el('p.small.muted', {}, [
         record.varied
-          ? `${formatQty(record.varied)} product${record.varied === 1 ? '' : 's'} differed: ${record.value >= 0 ? 'a gain of' : 'a loss of'} ${formatMoney(Math.abs(record.value), currency)} at cost`
+          ? t(record.varied === 1 ? 'stocktake.productDifferedAtCost_one' : 'stocktake.productDifferedAtCost_other', { count: formatQty(record.varied), direction: record.value >= 0 ? t("stocktake.aGainOf") : t("stocktake.aLossOf"), value: formatMoney(Math.abs(record.value), currency) })
           : t("ui.everything_counted_matched_what_the_app_expected"),
-        record.unitsShort ? `${formatQty(record.unitsShort)} ${unitLabel('each', record.unitsShort)} short` : null,
-        record.unitsOver ? `${formatQty(record.unitsOver)} ${unitLabel('each', record.unitsOver)} over` : null,
+        record.unitsShort ? t("stocktake.short", { count: formatQty(record.unitsShort), unit: unitLabel('each', record.unitsShort) }) : null,
+        record.unitsOver ? t("stocktake.over", { count: formatQty(record.unitsOver), unit: unitLabel('each', record.unitsOver) }) : null,
       ].filter(Boolean).join(' · ')),
       lines.length
         ? el('div.table-wrap', { style: { margin: '10px 0' } }, el('table.table.compact', {},
@@ -245,11 +245,11 @@ export function stocktakeView() {
           )))
         ))
         : el('p.small.muted', { style: { margin: '10px 0' } }, record.rolled
-          ? 'This count is old enough that only its totals are kept.'
+          ? t("stocktake.thisCountIsOldEnoughThatOnly")
           : t("ui.no_differences_to_list")),
       el('div.row.row-end', { style: { marginTop: '12px' } },
         el('button.btn.btn-secondary', { type: 'button', html: icon('fileDown', 15, 2), onclick: () => exportRecord(record) }, ' CSV'),
-        el('button.btn.btn-secondary', { type: 'button', html: icon('printer', 15, 2), onclick: () => printRecord(record) }, ' Print'),
+        el('button.btn.btn-secondary', { type: 'button', html: icon('printer', 15, 2), onclick: () => printRecord(record) }, t("stocktake.print")),
         el('button.btn.btn-primary', { onclick: () => modal.close() }, t("ui.close"))
       )
     );
@@ -258,10 +258,10 @@ export function stocktakeView() {
 
   function recordSubtitle(record) {
     return [
-      new Date(record.committedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
-      `${formatQty(record.counted)} of ${formatQty(record.total)} counted`,
-      record.skipped ? `${formatQty(record.skipped)} skipped` : null,
-      `${record.value >= 0 ? '+' : ''}${formatMoney(record.value, store.settings.currency)} at cost`,
+      new Date(record.committedAt).toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric' }),
+      t("stocktake.ofCounted", { count: formatQty(record.counted), total: formatQty(record.total) }),
+      record.skipped ? t("stocktake.skipped", { count: formatQty(record.skipped) }) : null,
+      t("stocktake.atCost", { sign: record.value >= 0 ? '+' : '', value: formatMoney(record.value, store.settings.currency) }),
     ].filter(Boolean).join(' · ');
   }
 
@@ -282,7 +282,7 @@ export function stocktakeView() {
         )
         : el('p', {}, t('stocktake.oldTotals')),
       {
-        title: t('stocktake.reportTitle', { scope: record.scope?.label || t('ui.everything') }),
+        title: t('stocktake.reportTitle', { scope: displayStocktakeScope(record.scope) }),
         subtitle: recordSubtitle(record),
         foot: t('stocktake.varianceAtCommit'),
       }
@@ -307,7 +307,7 @@ export function stocktakeView() {
       ]),
     ];
     downloadFile(`stocktake-${dateStamp(new Date(record.committedAt))}.csv`, toCSV(rows));
-    toast('Count report exported', { icon: 'fileDown' });
+    toast(t("stocktake.countReportExported"), { icon: 'fileDown' });
   }
 
   /* ---------- Count sheet ---------- */
@@ -390,7 +390,7 @@ export function stocktakeView() {
           subLine
         ),
         el('div.view-actions', {},
-          el('button.btn.btn-secondary', { html: icon('printer', 16, 2), onclick: () => printCountSheet(store.stocktake) }, ' Print sheet'),
+          el('button.btn.btn-secondary', { html: icon('printer', 16, 2), onclick: () => printCountSheet(store.stocktake) }, t("stocktake.printSheet")),
           el('button.btn.btn-secondary.scan-btn', { html: icon('barcode', 16, 2), onclick: startScanning }, " " + t("ui.scan")),
           el('button.btn.btn-ghost', { onclick: cancelCount }, t("ui.discard")),
           reviewBtn
@@ -415,15 +415,15 @@ export function stocktakeView() {
     const session = store.stocktake;
     const progress = stocktakeProgress(session);
     sheet.subLine.textContent = [
-      session.scope.label,
-      session.sortBy === 'bin' ? 'in bin order' : null,
-      `started ${timeAgo(session.startedAt)}`,
+      displayStocktakeScope(session.scope),
+      session.sortBy === 'bin' ? t("stocktake.inBinOrder") : null,
+      t("stocktake.started", { time: timeAgo(session.startedAt) }),
     ].filter(Boolean).join(' · ');
     sheet.sortSeg.hidden = !hasBinCodes(session);
     for (const b of sheet.sortSeg.querySelectorAll('button')) {
       b.setAttribute('aria-pressed', String(b.dataset.sort === (session.sortBy || 'name')));
     }
-    sheet.progressLine.textContent = `${formatQty(progress.counted)} of ${formatQty(progress.total)} counted`;
+    sheet.progressLine.textContent = t("stocktake.ofCounted", { count: formatQty(progress.counted), total: formatQty(progress.total) });
     sheet.reviewBtn.disabled = !progress.counted;
     refreshRows();
   }
@@ -500,7 +500,7 @@ export function stocktakeView() {
       inputmode: whole ? 'numeric' : 'decimal',
       value: counted ? String(row.counted) : '',
       placeholder: session.blind ? '–' : String(row.expected),
-      'aria-label': `Counted quantity for ${row.name}`,
+      'aria-label': t("stocktake.countedQuantityFor", { name: row.name }),
       onchange: () => {
         const v = input.value.trim();
         store.setStocktakeCount(row.productId, v === '' ? null : input.valueAsNumber)
@@ -517,8 +517,8 @@ export function stocktakeView() {
         el('div.sub', {}, [
           // Where to look for it, first: the sheet is read standing in
           // front of the shelf.
-          row.bin ? `Bin ${row.bin}` : null,
-          session.blind ? null : `${formatQtyIn(row.expected, row.unit)} ${unitLabel(row.unit, row.expected)} expected`,
+          row.bin ? t("stocktake.bin", { bin: row.bin }) : null,
+          session.blind ? null : t("stocktake.expected", { quantity: formatQtyIn(row.expected, row.unit), unit: unitLabel(row.unit, row.expected) }),
           row.sku,
         ].filter(Boolean).join(' · '))
       ),
@@ -595,7 +595,7 @@ export function stocktakeView() {
     const ok = await confirmDialog({
       title: t("ui.discard_this_count_question"),
       message: progress.counted
-        ? `${progress.counted} counted row${progress.counted === 1 ? ' is' : 's are'} thrown away and nothing about stock changes.`
+        ? t(progress.counted === 1 ? 'stocktake.countedRowThrownAwayAndNothingAbout_one' : 'stocktake.countedRowThrownAwayAndNothingAbout_other', { count: progress.counted })
         : t("ui.the_session_is_discarded_nothing_about_stock_changes"),
       confirmLabel: t("ui.discard_count"),
     });
@@ -636,7 +636,7 @@ export function stocktakeView() {
     const content = el('div', {},
       el('p.confirm-message', {},
         variances.length
-          ? `${variances.length} product${variances.length === 1 ? ' differs' : 's differ'} from the expected count: ${totals.value >= 0 ? 'a gain of' : 'a loss of'} ${formatMoney(Math.abs(totals.value), currency)} at cost.`
+          ? t(variances.length === 1 ? 'stocktake.productFromTheExpectedCountAtCost_one' : 'stocktake.productFromTheExpectedCountAtCost_other', { count: variances.length, direction: totals.value >= 0 ? t("stocktake.aGainOf") : t("stocktake.aLossOf"), value: formatMoney(Math.abs(totals.value), currency) })
           : t("ui.every_counted_product_matched_what_the_app_expected")),
       variances.length
         ? el('div.table-wrap', { style: { margin: '10px 0' } }, el('table.table.compact', {},
@@ -658,8 +658,8 @@ export function stocktakeView() {
         ))
         : null,
       el('p.small.muted', {}, [
-        matched ? `${matched} counted row${matched === 1 ? '' : 's'} matched` : null,
-        skipped ? `${skipped} skipped row${skipped === 1 ? ' stays' : 's stay'} untouched` : null,
+        matched ? t(matched === 1 ? 'stocktake.countedRowMatched_one' : 'stocktake.countedRowMatched_other', { count: matched }) : null,
+        skipped ? t(skipped === 1 ? 'stocktake.skippedRowUntouched_one' : 'stocktake.skippedRowUntouched_other', { count: skipped }) : null,
         t("ui.a_snapshot_is_taken_first_so_this_is_recoverable"),
       ].filter(Boolean).join(' · ')),
       el('div.row.row-end', { style: { marginTop: '12px' } },
@@ -690,10 +690,10 @@ export function stocktakeView() {
         ])
       ),
       {
-        title: t('stocktake.sheetTitle', { scope: session.scope.label }),
-        subtitle: `${new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}`
-          + ` · ${session.rows.length} product${session.rows.length === 1 ? '' : 's'}`
-          + (session.sortBy === 'bin' ? ' · in bin order' : ''),
+        title: t('stocktake.sheetTitle', { scope: displayStocktakeScope(session.scope) }),
+        subtitle: `${new Date().toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric' })}`
+          + t(session.rows.length === 1 ? 'stocktake.product_one' : 'stocktake.product_other', { count: session.rows.length })
+          + (session.sortBy === 'bin' ? t("stocktake.inBinOrder2") : ''),
         foot: t("ui.leave_a_row_blank_to_skip_it_skipped_products_stay_untouched_when"),
       }
     );

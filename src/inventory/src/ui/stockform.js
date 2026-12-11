@@ -207,7 +207,7 @@ export function openStockForm(productId, {
   function renderCost() {
     costRow.hidden = mode !== 'add';
     if (costRow.hidden) return;
-    costLabel.textContent = `Cost per ${inPacks && packSize ? packLabel(product, 1) : unitLabel(unit, 1)}`;
+    costLabel.textContent = t("stockform.costPer", { unit: inPacks && packSize ? packLabel(product, 1) : unitLabel(unit, 1) });
     const current = Number(product.cost) || 0;
     costInput.placeholder = t("ui.optional");
     costInput.value = current ? String(inPacks && packSize ? round2(current * packSize) : current) : '';
@@ -248,7 +248,7 @@ export function openStockForm(productId, {
   function renderPrice() {
     priceRow.hidden = !pricing();
     if (priceRow.hidden) return;
-    priceLabel.textContent = `Sale price per ${inPacks && packSize ? packLabel(product, 1) : unitLabel(unit, 1)}`;
+    priceLabel.textContent = t("stockform.salePricePer", { unit: inPacks && packSize ? packLabel(product, 1) : unitLabel(unit, 1) });
     const list = Number(product.price) || 0;
     priceInput.placeholder = t("ui.optional");
     priceInput.value = list ? String(inPacks && packSize ? round2(list * packSize) : list) : '';
@@ -276,8 +276,8 @@ export function openStockForm(productId, {
     const unitCost = kit === 'sell' ? kitUnitCost(product, store.products) : (Number(product.cost) || 0);
     const profit = round2(revenue - unitCost * going);
     const currency = store.settings.currency;
-    priceHint.textContent = `Takes in ${formatMoney(revenue, currency)}`
-      + `: ${formatMoney(profit, currency)} gross profit at today’s cost.`;
+    priceHint.textContent = t("stockform.takesIn", { revenue: formatMoney(revenue, currency) })
+      + t("stockform.grossProfitAtTodaysCost", { profit: formatMoney(profit, currency) });
   }
 
   /** "Average cost becomes …" — the same maths the store will apply. */
@@ -332,7 +332,7 @@ export function openStockForm(productId, {
     // location stands, whatever the mode.
     lotsLine.hidden = !tracked || !held.length;
     lotsLine.textContent = lotsLine.hidden ? '' :
-      `At ${store.locationName(location)}: ${held.map((l) => `${formatQtyIn(l.qty, unit)} × ${lotDateLabel(l.date)}`).join(' · ')}`;
+      t("stockform.at", { location: store.locationDisplayName(location), lots: held.map((l) => `${formatQtyIn(l.qty, unit)} × ${lotDateLabel(l.date)}`).join(' · ') });
   }
 
   /* Reason chips, Remove mode only. */
@@ -486,7 +486,7 @@ export function openStockForm(productId, {
     hint.textContent = modes.find((m) => m.key === mode).hint;
     const after = resulting();
     const entered = enteredUnits();
-    const at = location === UNASSIGNED ? t('stock.locationUnassigned') : store.locationName(location);
+    const at = location === UNASSIGNED ? t('stock.locationUnassigned') : store.locationDisplayName(location);
     const conversion = inPacks && !Number.isNaN(readQty()) ? `${packSummary(readQty(), product)}. ` : '';
 
     if (mode === 'move') {
@@ -496,7 +496,7 @@ export function openStockForm(productId, {
         ? t('stock.preview.transferEmpty', { location: at })
         : t('stock.preview.transfer', {
           conversion, quantity: qtyWithUnit(moving, unit), from: at,
-          to: moveTo === UNASSIGNED ? t('stock.locationUnassigned') : store.locationName(moveTo),
+          to: moveTo === UNASSIGNED ? t('stock.locationUnassigned') : store.locationDisplayName(moveTo),
           total: formatQtyIn(product.quantity, unit),
         });
       return;
@@ -616,16 +616,16 @@ export function openStockForm(productId, {
       el('strong', {}, product.name),
       product.sku ? el('span.muted.mono', {}, `  ${product.sku}`) : null,
       onOrder
-        ? el('span.muted', {}, ` · ${formatQtyIn(onOrder, unit)} ${unitLabel(unit, onOrder)} on order`)
+        ? el('span.muted', {}, t("stockform.onOrder", { qty: formatQtyIn(onOrder, unit), unit: unitLabel(unit, onOrder) }))
         : null
     ),
     archivedBanner(),
     // What a kit's removal actually does, before it's done.
     kit === 'sell'
       ? el('p.form-banner', { html: icon('boxes', 15, 2) },
-        el('span', {}, `Sold as a kit: taking one out takes out ${recipeSummary(product, store.products)}. `
-          + `Components on hand allow ${buildableQty(product, store.products)}`
-          + `${limitingComponent(product, store.products)?.product ? `: ${limitingComponent(product, store.products).product.name} runs out first` : ''}.`))
+        el('span', {}, t("stockform.soldAsAKitTakingOneOut", { recipe: recipeSummary(product, store.products) })
+          + t("stockform.componentsOnHandAllow", { quantity: buildableQty(product, store.products) })
+          + `${limitingComponent(product, store.products)?.product ? t("stockform.runsOutFirst", { name: limitingComponent(product, store.products).product.name }) : ''}.`))
       : null,
     el('div.field', {}, seg, hint),
     reasonRow,

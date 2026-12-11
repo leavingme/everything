@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 /**
  * Full-account backup: build, validate, and describe the JSON file that
  * carries every collection (settings, products, locations, suppliers,
@@ -64,6 +65,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** "312 products, 4 locations, 2 suppliers, 180 history entries" */
 export function describeBackup(data) {
   const c = backupCounts(data);
+  if (language === 'zh-CN') return t('backup.contents', c);
   return [
     plural(c.products, 'product'),
     plural(c.locations, 'location'),
@@ -80,15 +82,15 @@ export function describeBackup(data) {
  */
 export function validateBackup(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ok: false, error: 'That file isn’t an Inventory backup.' };
+    return { ok: false, error: t("backup.thatFileIsntAnInventoryBackup") };
   }
   const body = raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : raw;
   const present = COLLECTIONS.filter((k) => Array.isArray(body[k]));
   if (!present.length) {
-    return { ok: false, error: 'That file doesn’t contain any inventory data.' };
+    return { ok: false, error: t("backup.thatFileDoesntContainAnyInventoryData") };
   }
   if (raw.version && Number(raw.version) > BACKUP_VERSION) {
-    return { ok: false, error: 'That backup was made by a newer version of Inventory.' };
+    return { ok: false, error: t("backup.thatBackupWasMadeByANewer") };
   }
   const data = {
     settings: body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings) ? body.settings : {},

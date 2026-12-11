@@ -214,7 +214,7 @@ export function historyView() {
       archived = await store.loadAllArchives();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t load older history. Check your connection', { icon: 'wifiOff' });
+      toast(t("history.couldntLoadOlderHistoryCheckYourConnection"), { icon: 'wifiOff' });
       return;
     }
     const rows = filterActivity(mergeEntries(store.activity, ...Object.values(archived)), state);
@@ -228,7 +228,7 @@ export function historyView() {
         label: (a) => kindLabel(a.kind),
         reason: (a) => reasonLabel(a.reason),
       }));
-    toast(`Exported ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`, { icon: 'fileDown' });
+    toast(t(rows.length === 1 ? 'history.exportedEntr_one' : 'history.exportedEntr_other', { count: rows.length }), { icon: 'fileDown' });
   }
 
   /** Months not pulled in yet, newest first. */
@@ -244,7 +244,7 @@ export function historyView() {
       fillProducts();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t load older history', { icon: 'wifiOff' });
+      toast(t("history.couldntLoadOlderHistory"), { icon: 'wifiOff' });
     } finally {
       loading = false;
       render();
@@ -279,7 +279,7 @@ export function historyView() {
         el('div.empty-icon', { html: icon(entries.length ? 'search' : 'history', 26) }),
         el('h3', {}, entries.length ? t("ui.no_matching_activity") : t("ui.no_activity_yet")),
         el('p', {}, entries.length
-          ? 'Try a different search, type, or date range.'
+          ? t("history.tryADifferentSearchTypeOrDate")
           : t("ui.receiving_removing_and_recounting_stock_all_show_up_here"))
       )));
     } else {
@@ -308,14 +308,14 @@ export function historyView() {
     // What a receipt cost, when it was recorded — the number owners go
     // hunting for at reorder time.
     const paid = a.kind === 'add' && a.cost !== null && a.cost !== undefined
-      ? `paid ${money(a.cost)} per ${unitLabel(a.unit, 1)}`
+      ? t("history.paidPer", { price: money(a.cost), unit: unitLabel(a.unit, 1) })
       : null;
     // And the other side of it: what a sale took in. The log is the
     // whole record of the money, not just the money going out.
     const units = Math.abs(Number(a.delta) || 0);
     const sold = a.kind === 'remove' && a.price !== null && a.price !== undefined
-      ? `sold at ${money(a.price)} per ${unitLabel(a.unit, 1)}`
-        + (units > 1 ? ` · ${money(round2(Number(a.price) * units))} total` : '')
+      ? t("history.soldAtPer", { price: money(a.price), unit: unitLabel(a.unit, 1) })
+        + (units > 1 ? t("history.total", { price: money(round2(Number(a.price) * units)) }) : '')
       : null;
     return el(live ? 'button.item-row' : 'div.item-row', {
       type: live ? 'button' : null,
@@ -341,13 +341,13 @@ export function historyView() {
         el('button.btn.btn-secondary', { type: 'button', disabled: loading, onclick: loadOlder },
           loading
             ? t("ui.loading")
-            : `Load ${monthLabel(pending[0].month)} (${formatQty(pending[0].count)} entr${pending[0].count === 1 ? 'y' : 'ies'})`),
+            : t(pending[0].count === 1 ? 'history.loadEntr_one' : 'history.loadEntr_other', { month: monthLabel(pending[0].month), count: formatQty(pending[0].count) })),
       ]);
     } else if (loaded.length) {
       // tabindex -1: nothing here is a control any more, but the last
       // press still has to hand focus somewhere — and landing on this
       // is what says the log ran out (see loadOlder).
-      wrap.append(el('p.small.muted', { tabindex: -1 }, 'That’s the whole log.'));
+      wrap.append(el('p.small.muted', { tabindex: -1 }, t("history.thatsTheWholeLog")));
     }
     return wrap;
   }

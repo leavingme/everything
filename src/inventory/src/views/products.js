@@ -32,7 +32,7 @@ const statusLabel = {
   out: t('ui.out_of_stock'), low: t('ui.low_stock'),
   ok: t('products.in_stock'), archived: t('ui.archived'),
 };
-const displayLocation = (id) => id ? store.locationName(id) : t('stock.locationUnassigned');
+const displayLocation = (id) => id ? store.locationDisplayName(id) : t('stock.locationUnassigned');
 
 const STATUS_CHIPS = [
   { key: '', label: t("ui.all") },
@@ -359,7 +359,7 @@ export function productsView() {
     const anyActive = picked.some((p) => !p.archived);
     clear(bulkBar);
     bulkBar.append(el('div.bulk-bar-inner', {},
-      el('strong', {}, `${ids.length} selected`),
+      el('strong', {}, t("products.selected", { count: ids.length })),
       el('div.grow'),
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('edit', 15, 2),
@@ -371,7 +371,7 @@ export function productsView() {
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('barcode', 15, 2),
         onclick: () => openLabelForm(ids),
-      }, ' Labels'),
+      }, t("products.labels")),
       el('button.btn.btn-secondary', {
         type: 'button', html: icon(anyActive ? 'archive' : 'archiveRestore', 15, 2),
         onclick: () => bulkArchive(ids, anyActive),
@@ -423,8 +423,8 @@ export function productsView() {
 
   async function bulkDelete(ids) {
     const ok = await confirmDialog({
-      title: `Delete ${ids.length} product${ids.length === 1 ? '' : 's'}?`,
-      message: `${ids.length} product${ids.length === 1 ? ' and its' : 's and their'} stock counts are removed. You get a moment to undo it afterwards.`,
+      title: t(ids.length === 1 ? 'products.deleteProduct_one' : 'products.deleteProduct_other', { count: ids.length }),
+      message: t(ids.length === 1 ? 'products.productStockCountsAreRemovedYouGet_one' : 'products.productStockCountsAreRemovedYouGet_other', { count: ids.length }),
     });
     if (!ok) return;
     try {
@@ -462,7 +462,7 @@ export function productsView() {
       openStockForm(hit.id, { mode: 'add' });
       return true;
     }
-    toast(`No product with code ${code}`, {
+    toast(t("palette.noProductWithCode", { code: code }), {
       icon: 'circleAlert',
       action: {
         label: t("ui.add_it"),
@@ -758,7 +758,7 @@ export function productsView() {
             el('td', {}, locationCell(p)),
             el('td', {}, store.supplierById(p.supplierId)?.name || el('span.muted', {}, '-')),
             el('td.num', {}, kitMode(p) === 'sell'
-              ? el('span', { title: 'What its components cost' }, formatMoney(unitCostOf(p), store.settings.currency))
+              ? el('span', { title: t("products.whatItsComponentsCost") }, formatMoney(unitCostOf(p), store.settings.currency))
               : formatMoney(p.cost, store.settings.currency)),
             el('td.num', {},
               // A sell-as-kit holds nothing by design; what it can do
@@ -769,7 +769,7 @@ export function productsView() {
               isCountUnit(p.unit) ? null : el('span.qty-unit', {}, ` ${unitLabel(p.unit)}`),
               kitNote(p) ? el('div.cell-sub', {}, kitNote(p)) : null,
               incoming.get(p.id)
-                ? el('div.cell-sub', { title: 'Still due on an open order' }, `+${formatQtyIn(incoming.get(p.id), p.unit)} on order`)
+                ? el('div.cell-sub', { title: t("products.stillDueOnAnOpenOrder") }, t("products.onOrder", { quantity: formatQtyIn(incoming.get(p.id), p.unit) }))
                 : null,
               shortNote(p)
                 ? el('div.cell-sub', { style: { color: 'var(--warn)' } }, shortNote(p))
@@ -781,7 +781,7 @@ export function productsView() {
               p.archived
                 ? el('button.icon-btn', {
                   html: icon('archiveRestore', 17),
-                  'aria-label': `Restore ${p.name}`,
+                  'aria-label': t("products.restore", { name: p.name }),
                   title: t("ui.restore"),
                   onclick: () => restore(p),
                 })
@@ -822,7 +822,7 @@ export function productsView() {
       type: 'checkbox',
       checked: picked,
       dataset: { pick: family.id },
-      'aria-label': `Select all ${variants.length} variants of ${family.name}`,
+      'aria-label': t("products.selectAllVariantsOf", { count: variants.length, name: family.name }),
       onclick: (e) => { if (e.shiftKey) extendSelection(rows, index, e.currentTarget.checked); },
       onchange: (e) => {
         for (const p of variants) toggle(p.id, e.currentTarget.checked);
@@ -842,7 +842,7 @@ export function productsView() {
           el('button.family-toggle', {
             type: 'button',
             'aria-expanded': String(open),
-            'aria-label': `${open ? 'Collapse' : 'Expand'} ${family.name}`,
+            'aria-label': `${open ? t("products.collapse") : t("products.expand")} ${family.name}`,
             html: icon(open ? 'sortDesc' : 'chevR', 16, 2.2),
             onclick: () => {
               if (open) expanded.delete(family.id);
@@ -855,7 +855,7 @@ export function productsView() {
           el('div.grow', {},
             el('div.cell-main', {}, family.name),
             el('div.cell-sub', {}, [
-              `${variants.length} variant${variants.length === 1 ? '' : 's'}`,
+              t(variants.length === 1 ? 'product.variant_one' : 'product.variant_other', { count: variants.length }),
               family.axes.join(' · '),
             ].filter(Boolean).join(' · '))
           )
@@ -870,29 +870,29 @@ export function productsView() {
       // reading as a cost thirty times any variant's.
       el('td.num', {},
         cost === null
-          ? el('span.muted', { title: 'Nothing on hand to average' }, '-')
-          : el('span', { title: `Average across the variants · ${formatMoney(totals.value, store.settings.currency)} in stock` },
+          ? el('span.muted', { title: t("products.nothingOnHandToAverage") }, '-')
+          : el('span', { title: t("products.averageAcrossTheVariantsInStock", { value: formatMoney(totals.value, store.settings.currency) }) },
             formatMoney(cost, store.settings.currency))
       ),
       el('td.num', {},
         el('strong', {}, formatQtyIn(totals.units, unit)),
-        totals.measured ? el('div.cell-sub', {}, `${totals.measured} measured`) : null
+        totals.measured ? el('div.cell-sub', {}, t("dashboard.measured", { count: totals.measured })) : null
       ),
       el('td.num', {}, covers.length
-        ? el('span', { title: 'The emptiest variant' }, `${formatCover(Math.min(...covers))}d`)
+        ? el('span', { title: t("products.theEmptiestVariant") }, t("product.d", { days: formatCover(Math.min(...covers)) }))
         : el('span.muted', {}, '-')),
       el('td', {}, el('span.badge', { className: `badge ${totals.status}` }, statusLabel[totals.status])),
       el('td.actions-cell', {},
         el('button.icon-btn', {
           html: icon('plus', 17, 2.2),
-          'aria-label': `Add a variant to ${family.name}`,
-          title: 'Add a variant',
+          'aria-label': t("products.addAVariantTo", { name: family.name }),
+          title: t("products.addAVariant"),
           onclick: () => openVariantForm(family),
         }),
         el('button.icon-btn', {
           html: icon('pencil', 16),
-          'aria-label': `Edit ${family.name}`,
-          title: 'Edit the family',
+          'aria-label': t("products.edit", { name: family.name }),
+          title: t("products.editTheFamily"),
           onclick: () => openFamilyForm(family),
         })
       )
@@ -908,12 +908,12 @@ export function productsView() {
   function coverCell(p, demand) {
     const cover = demand.cover.get(p.id);
     if (cover === null || cover === undefined) {
-      return el('td.num', {}, el('span.muted', { title: demand.enough ? 'Nothing sold in the last 30 days' : 'Not enough history yet' }, '-'));
+      return el('td.num', {}, el('span.muted', { title: demand.enough ? t("products.nothingSoldInTheLast30Days") : t("products.notEnoughHistoryYet") }, '-'));
     }
     const urgent = demand.urgent.has(p.id);
     const rate = rateLabel(demand.rates.get(p.id), p.unit);
     return el('td.num', { className: `num${urgent ? ' cover-urgent' : ''}` },
-      el('span', { title: `${coverLabel(cover)}: ${rate}` }, `${formatCover(cover)}d`)
+      el('span', { title: `${coverLabel(cover)}: ${rate}` }, t("product.d", { days: formatCover(cover) }))
     );
   }
 
@@ -964,14 +964,14 @@ export function productsView() {
     if (!mode) return null;
     const can = buildableQty(p, store.products);
     const limit = limitingComponent(p, store.products);
-    const verb = mode === 'build' ? 'can build' : 'can sell';
-    return `${verb} ${formatQtyIn(can, p.unit)}${can <= 0 && limit?.product ? `: no ${limit.product.name}` : ''}`;
+    const verb = mode === 'build' ? t("products.canBuild") : t("products.canSell");
+    return `${verb} ${formatQtyIn(can, p.unit)}${can <= 0 && limit?.product ? t("products.no", { component: limit.product.name }) : ''}`;
   }
 
   /** The shelf code a card should mention, when there's one to name. */
   function binNote(p) {
     const code = binAt(p, shownLocation(p));
-    return code ? `bin ${code}` : null;
+    return code ? t("products.bin", { code: code }) : null;
   }
 
   /**
@@ -1019,7 +1019,7 @@ export function productsView() {
   /** The same, as a card's word or two. */
   function familyWhere(variants) {
     const places = familyPlaces(variants);
-    if (places.length > 1) return `${places.length} locations`;
+    if (places.length > 1) return t("products.locations", { count: places.length });
     if (places.length === 1) return displayLocation(places[0][0]);
     return store.locationById(variants.find((p) => p.locationId)?.locationId)?.name || null;
   }
@@ -1077,7 +1077,7 @@ export function productsView() {
           : (Number(p.quantity) || 0);
         const spots = stockEntries(p);
         const where = spots.length > 1
-          ? `${spots.length} locations`
+          ? t("products.locations", { count: spots.length })
           : (spots.length === 1 ? displayLocation(spots[0][0]) : store.locationById(p.locationId)?.name);
         const picked = selected.has(p.id);
         /* Selection taps update this card in place — flipping the
@@ -1089,7 +1089,7 @@ export function productsView() {
           toggle(p.id, on);
           card.classList.toggle('is-picked', on);
           if (pickBox) pickBox.checked = on;
-          hit.setAttribute('aria-label', `${on ? 'Deselect' : 'Select'} ${p.name}`);
+          hit.setAttribute('aria-label', `${on ? t("ui.deselect") : t("ui.select")} ${p.name}`);
           renderBulkBar();
           if (row.kind === 'variant') syncFamilyPick(row.family.id);
         };
@@ -1106,7 +1106,7 @@ export function productsView() {
           type: 'button',
           'aria-label': selectMode
             ? `${picked ? t("ui.deselect") : t("ui.select")} ${p.name}`
-            : `${p.name}, ${formatQtyIn(onHand, p.unit)} ${unitLabel(p.unit, onHand)} in stock, ${statusLabel[status]}`,
+            : t("products.inStock", { name: p.name, quantity: formatQtyIn(onHand, p.unit), unit: unitLabel(p.unit, onHand), status: statusLabel[status] }),
           onclick: () => {
             if (selectMode) {
               syncPicked(!selected.has(p.id));
@@ -1158,8 +1158,8 @@ export function productsView() {
             el('div.cell-sub', {}, [
               p.sku,
               where,
-              packSizeOf(p) ? `${formatQtyIn(packSizeOf(p), p.unit)} per ${packLabel(p, 1)}` : null,
-              incoming.get(p.id) ? `${formatQtyIn(incoming.get(p.id), p.unit)} on order` : null,
+              packSizeOf(p) ? t("product.per", { quantity: formatQtyIn(packSizeOf(p), p.unit), pack: packLabel(p, 1) }) : null,
+              incoming.get(p.id) ? t("dashboard.onOrder", { quantity: formatQtyIn(incoming.get(p.id), p.unit) }) : null,
               coverLabel(demand.cover.get(p.id)),
               shortNote(p),
               binNote(p),
@@ -1184,7 +1184,7 @@ export function productsView() {
             ? el('button.icon-btn.card-action', {
               type: 'button',
               html: icon('archiveRestore', 18),
-              'aria-label': `Restore ${p.name}`,
+              'aria-label': t("products.restore", { name: p.name }),
               onclick: () => restore(p),
             })
             : el('button.icon-btn.card-action', {
@@ -1218,7 +1218,7 @@ export function productsView() {
       type: 'checkbox',
       checked: picked,
       dataset: { pick: family.id },
-      'aria-label': `Select all ${variants.length} variants of ${family.name}`,
+      'aria-label': t("products.selectAllVariantsOf", { count: variants.length, name: family.name }),
       onchange: (e) => {
         for (const p of variants) toggle(p.id, e.currentTarget.checked);
         renderList();
@@ -1234,12 +1234,12 @@ export function productsView() {
       el('div.grow', {},
         el('div.cell-main', {}, family.name),
         el('div.cell-sub', {}, [
-          `${variants.length} variant${variants.length === 1 ? '' : 's'}`,
+          t(variants.length === 1 ? 'product.variant_one' : 'product.variant_other', { count: variants.length }),
           family.axes.join(' · '),
           familyWhere(variants),
           // A product card ends in its unit cost; the family's line says
           // what its number is, since a bare total read as one too.
-          `${formatMoney(totals.value, store.settings.currency)} in stock`,
+          t("products.inStock2", { value: formatMoney(totals.value, store.settings.currency) }),
         ].filter(Boolean).join(' · ')),
         el('div.card-badges', {},
           el('span.badge', { className: `badge ${totals.status}` }, statusLabel[totals.status]))
@@ -1256,8 +1256,8 @@ export function productsView() {
         // the opposite of what pressing it does.
         'aria-expanded': selectMode ? null : String(open),
         'aria-label': selectMode
-          ? `${picked ? t("ui.deselect") : t("ui.select")} all ${variants.length} variants of ${family.name}`
-          : `${open ? 'Collapse' : 'Expand'} ${family.name}, ${variants.length} variants`,
+          ? t("products.allVariantsOf", { action: picked ? t("ui.deselect") : t("ui.select"), count: variants.length, name: family.name })
+          : `${open ? t("products.collapse") : t("products.expand")} ${family.name}, ${variants.length} variants`,
         onclick: () => {
           if (selectMode) {
             for (const p of variants) toggle(p.id, !picked);

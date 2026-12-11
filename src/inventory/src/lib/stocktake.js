@@ -8,10 +8,11 @@
  * Pure logic here; persistence and the commit live in the store.
  */
 
+import { t } from '../i18n/index.js';
 import { activeProducts } from './inventory.js';
 import { holdsStock } from './kits.js';
 import { normalizeUnit, isCountUnit } from './units.js';
-import { stockAt, isAtLocation, binAt, compareBins, defaultLocationId } from './stock.js';
+import { UNASSIGNED, UNASSIGNED_LABEL, stockAt, isAtLocation, binAt, compareBins, defaultLocationId } from './stock.js';
 import { qtyValue } from './units.js';
 import { round2 } from './util.js';
 
@@ -244,6 +245,17 @@ export function countVarianceTotals(records) {
     totals.unitsOver = round3(totals.unitsOver + (Number(r.unitsOver) || 0));
   }
   return totals;
+}
+
+export function displayStocktakeScope(scope) {
+  if (!scope?.label || (scope.label === 'Everything' && scope.locationId == null && !scope.category)) {
+    return t('ui.everything');
+  }
+  if (scope.locationId === UNASSIGNED) {
+    const recorded = [UNASSIGNED_LABEL, scope.category].filter(Boolean).join(' · ');
+    if (scope.label === recorded) return [t('stock.locationUnassigned'), scope.category].filter(Boolean).join(' · ');
+  }
+  return scope.label;
 }
 
 /** "Everything · 4 Aug" — a record as a chart or list needs it named. */

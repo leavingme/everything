@@ -98,10 +98,10 @@ export function takeoutView() {
     );
 
     const noteInput = el('input.input', {
-      id: 'to-note', maxLength: 120, placeholder: 'e.g. Saturday market, job #204',
+      id: 'to-note', maxLength: 120, placeholder: t("takeout.egSaturdayMarketJob204"),
     });
 
-    const start = el('button.btn.btn-primary', { html: icon('packageMinus', 16, 2) }, ' Start a basket');
+    const start = el('button.btn.btn-primary', { html: icon('packageMinus', 16, 2) }, t("takeout.startABasket"));
     start.onclick = async () => {
       start.disabled = true;
       try {
@@ -135,10 +135,10 @@ export function takeoutView() {
           )
         ),
         el('p.small.muted', {},
-          'These apply to the whole basket; any line can override them. '
-          + 'Scan or search items in. A repeat scan counts one more of the same thing. '
-          + 'The basket keeps itself saved, so a reload or a flat battery loses nothing, '
-          + 'and nothing leaves stock until you commit it.'),
+          t("takeout.theseApplyToTheWholeBasketAny")
+          + t("takeout.scanOrSearchItemsInARepeat")
+          + t("takeout.theBasketKeepsItselfSavedSoA")
+          + t("takeout.andNothingLeavesStockUntilYouCommit")),
         el('div.row', { style: { marginTop: '12px' } }, el('div.grow'), start)
       ),
       !activeProducts(store.products).length
@@ -186,7 +186,7 @@ export function takeoutView() {
     const commitBtn = el('button.btn.btn-primary', {
       html: icon('check', 16, 2.2),
       onclick: () => openReview(),
-    }, ' Review & take out');
+    }, t("takeout.reviewTakeOut"));
     const listWrap = el('div');
     const defaultsBar = el('div.toolbar');
 
@@ -243,7 +243,7 @@ export function takeoutView() {
     const rows = suggestionsFor(q);
     if (!rows.length) {
       sheet.suggestions.append(el('p.small.muted', { style: { margin: '0 2px 8px' } },
-        `Nothing matches “${q}”.`));
+        t("takeout.nothingMatches", { query: q })));
       return;
     }
     sheet.suggestions.append(el('div.item-list', {}, rows.map((p) => el('button.item-row', {
@@ -254,7 +254,7 @@ export function takeoutView() {
       el('div.grow', {},
         el('div.title', {}, p.name),
         el('div.sub', {}, [
-          `${qtyWithUnit(p.quantity, p.unit)} on hand`,
+          t("takeout.onHand", { quantity: qtyWithUnit(p.quantity, p.unit) }),
           p.sku,
           p.price ? formatMoney(p.price, store.settings.currency) : null,
         ].filter(Boolean).join(' · '))
@@ -292,9 +292,9 @@ export function takeoutView() {
     sheet.subLine.textContent = t('takeout.started', { reason: displayReason(session.reason), time: timeAgo(session.startedAt) });
     sheet.totalsLine.textContent = totals.lines
       ? [
-        `${formatQty(totals.lines)} line${totals.lines === 1 ? '' : 's'}`,
+        t(totals.lines === 1 ? 'takeout.line_one' : 'takeout.line_other', { count: formatQty(totals.lines) }),
         totals.units ? `${formatQty(totals.units)} ${unitLabel('each', totals.units)}` : null,
-        totals.revenue ? `${formatMoney(totals.revenue, currency)} in` : null,
+        totals.revenue ? t("takeout.in", { amount: formatMoney(totals.revenue, currency) }) : null,
       ].filter(Boolean).join(' · ')
       : t("ui.nothing_in_the_basket_yet");
     sheet.commitBtn.disabled = !totals.lines;
@@ -403,7 +403,7 @@ export function takeoutView() {
       step: whole ? 1 : 'any',
       inputmode: whole ? 'numeric' : 'decimal',
       value: String(line.qty),
-      'aria-label': `Quantity of ${line.name}`,
+      'aria-label': t("takeout.quantityOf", { name: line.name }),
       onchange: () => {
         const v = qtyInput.valueAsNumber;
         if (!Number.isFinite(v) || v <= 0) {
@@ -423,7 +423,7 @@ export function takeoutView() {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
       value: line.price === null || line.price === undefined ? '' : String(line.price),
       placeholder: t("ui.unpriced"),
-      'aria-label': `Sale price per ${unitLabel(unit, 1)} of ${line.name}`,
+      'aria-label': t("takeout.salePricePerOf", { unit: unitLabel(unit, 1), name: line.name }),
       onchange: () => {
         store.setTakeoutLine(line.id, { price: priceInput.value.trim() === '' ? null : priceInput.valueAsNumber })
           .catch(() => toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' }));
@@ -448,14 +448,14 @@ export function takeoutView() {
         el('button.icon-btn', {
           type: 'button',
           html: icon('more', 16),
-          'aria-label': `Options for ${line.name}`,
+          'aria-label': t("takeout.optionsFor", { name: line.name }),
           title: t("ui.reason_location_note"),
           onclick: () => openLineOptions(line.id),
         }),
         el('button.icon-btn', {
           type: 'button',
           html: icon('x', 16),
-          'aria-label': `Take ${line.name} out of the basket`,
+          'aria-label': t("takeout.takeOutOfTheBasket", { name: line.name }),
           title: t("ui.remove_line"),
           onclick: () => store.removeTakeoutLine(line.id)
             .catch(() => toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' })),
@@ -490,7 +490,7 @@ export function takeoutView() {
     const price = linePrice(session, line);
     const own = [];
     if (line.reason) own.push(displayReason(line.reason));
-    if (typeof line.locationId === 'string') own.push(store.locationName(line.locationId));
+    if (typeof line.locationId === 'string') own.push(store.locationDisplayName(line.locationId));
 
     if (document.activeElement !== qtyInput) qtyInput.value = String(line.qty);
     if (document.activeElement !== priceInput) {
@@ -504,11 +504,11 @@ export function takeoutView() {
       !product
         ? t("ui.no_longer_in_the_products_list")
         : (sellKit
-          ? `${formatQtyIn(available, unit)} available from ${recipeSummary(product, store.products)}`
-          : `${formatQtyIn(available, unit)} at ${store.locationName(lineLocation(session, line, product))}`),
+          ? t("takeout.availableFrom", { quantity: formatQtyIn(available, unit), recipe: recipeSummary(product, store.products) })
+          : t("takeout.at", { quantity: formatQtyIn(available, unit), location: store.locationDisplayName(lineLocation(session, line, product)) })),
       own.length ? own.join(' · ') : null,
       line.note || null,
-      price !== null && line.qty ? `${formatMoney(price * line.qty, store.settings.currency)} in` : null,
+      price !== null && line.qty ? t("takeout.in", { amount: formatMoney(price * line.qty, store.settings.currency) }) : null,
     ].filter(Boolean).join(' · ');
 
     node.classList.toggle('line-short', !!short || !product);
@@ -539,8 +539,8 @@ export function takeoutView() {
     // basket's location, or — when the basket says "each product's own"
     // — this product's own.
     const inherited = typeof session.locationId === 'string'
-      ? `Same as the basket (${store.locationName(session.locationId)})`
-      : `Its own location (${store.locationName(lineLocation(session, {}, product))})`;
+      ? t("takeout.sameAsTheBasket", { location: store.locationDisplayName(session.locationId) })
+      : t("takeout.itsOwnLocation", { location: store.locationDisplayName(lineLocation(session, {}, product)) });
     const locSelect = el('select.select', { id: 'tol-loc' },
       el('option', { value: '*', selected: typeof line.locationId !== 'string' }, inherited),
       store.locations.map((l) => el('option', {
@@ -642,7 +642,7 @@ export function takeoutView() {
     const ok = await confirmDialog({
       title: t("ui.discard_this_basket_question"),
       message: lines
-        ? `${lines} line${lines === 1 ? ' is' : 's are'} thrown away and nothing about stock changes.`
+        ? t(lines === 1 ? 'takeout.lineThrownAwayAndNothingAboutStock_one' : 'takeout.lineThrownAwayAndNothingAboutStock_other', { count: lines })
         : t("ui.the_basket_is_discarded_nothing_about_stock_changes"),
       confirmLabel: t("ui.discard_basket"),
     });
@@ -672,7 +672,7 @@ export function takeoutView() {
         } catch (err) {
           console.error(err);
           commit.disabled = false;
-          toast(err?.message === 'Nothing in the basket could be taken out'
+          toast(err?.message === t("takeout.nothingInTheBasketCouldBeTaken")
             ? t("ui.nothing_left_to_take_out_every_lines_stock_is_already_gone")
             : t("ui.couldnt_take_it_out_check_your_connection"), { icon: 'wifiOff' });
           return;
@@ -699,9 +699,9 @@ export function takeoutView() {
 
     const content = el('div', {},
       el('p.confirm-message', {},
-        `${totals.lines} line${totals.lines === 1 ? '' : 's'} leaving stock`,
+        t(totals.lines === 1 ? 'takeout.lineLeavingStock_one' : 'takeout.lineLeavingStock_other', { count: totals.lines }),
         totals.units ? `, ${formatQty(totals.units)} ${unitLabel('each', totals.units)}` : '',
-        totals.revenue ? `: ${formatMoney(totals.revenue, currency)} in, ${formatMoney(totals.profit, currency)} gross profit at today’s cost.` : '.'),
+        totals.revenue ? t("takeout.inGrossProfitAtTodaysCost", { revenue: formatMoney(totals.revenue, currency), profit: formatMoney(totals.profit, currency) }) : '.'),
       el('div.table-wrap', { style: { margin: '10px 0' } }, el('table.table.compact', {},
         el('thead', {}, el('tr', {},
           el('th', { scope: 'col' }, t("ui.product")),
@@ -723,21 +723,21 @@ export function takeoutView() {
               !product
                 ? el('div.cell-sub', { style: { color: 'var(--danger)' } }, t("ui.deleted_this_line_is_skipped"))
                 : (short
-                  ? el('div.cell-sub', { style: { color: 'var(--warn)' } }, `Only ${formatQtyIn(available, unit)} here; that much leaves`)
+                  ? el('div.cell-sub', { style: { color: 'var(--warn)' } }, t("takeout.onlyHereThatMuchLeaves", { quantity: formatQtyIn(available, unit) }))
                   : null)
             ),
             el('td', {}, displayReason(lineReason(session, line))),
             el('td', {}, sellKit
-              ? el('span.muted', {}, 'its components')
-              : store.locationName(lineLocation(session, line, product))),
+              ? el('span.muted', {}, t("takeout.itsComponents"))
+              : store.locationDisplayName(lineLocation(session, line, product))),
             el('td.num', {}, formatQtyIn(line.qty, unit)),
             el('td.num', {}, price === null ? el('span.muted', {}, '-') : formatMoney(price * line.qty, currency))
           );
         }))
       )),
       el('p.small.muted', {}, [
-        `Recorded as one event: “${takeoutRef(session)}”`,
-        totals.unpriced ? `${totals.unpriced} sold line${totals.unpriced === 1 ? '' : 's'} carry no price` : null,
+        t("takeout.recordedAsOneEvent", { reference: takeoutRef(session) }),
+        totals.unpriced ? t(totals.unpriced === 1 ? 'takeout.soldLineCarryNoPrice_one' : 'takeout.soldLineCarryNoPrice_other', { count: totals.unpriced }) : null,
         t("ui.a_snapshot_is_taken_first_and_you_can_undo_the_whole_basket"),
       ].filter(Boolean).join(' · ')),
       el('div.row.row-end', { style: { marginTop: '12px' } },

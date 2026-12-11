@@ -9,9 +9,9 @@ import { formatQtyIn, unitLabel } from '../lib/units.js';
 export function openLocationForm(location = null, { onSaved } = {}) {
   const isEdit = !!location;
 
-  const nameInput = el('input.input', { id: 'loc-name', required: true, maxLength: 120, value: location?.name || '', placeholder: 'e.g. Main warehouse' });
-  const noteInput = el('input.input', { id: 'loc-note', maxLength: 200, value: location?.note || '', placeholder: 'e.g. Aisle-bin coded, A3-12' });
-  const nameErr = el('p.field-error', { id: 'loc-name-error', hidden: true }, 'A location name is required.');
+  const nameInput = el('input.input', { id: 'loc-name', required: true, maxLength: 120, value: location?.name || '', placeholder: t("locationform.egMainWarehouse") });
+  const noteInput = el('input.input', { id: 'loc-note', maxLength: 200, value: location?.note || '', placeholder: t("locationform.egAislebinCodedA312") });
+  const nameErr = el('p.field-error', { id: 'loc-name-error', hidden: true }, t("locationform.aLocationNameIsRequired"));
   nameInput.setAttribute('aria-describedby', nameErr.id);
   const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, isEdit ? t("ui.save_changes") : t("ui.add_location"));
 
@@ -26,7 +26,7 @@ export function openLocationForm(location = null, { onSaved } = {}) {
       try {
         if (isEdit) await store.updateLocation(location.id, { name, note: noteInput.value.trim() });
         else await store.addLocation({ name, note: noteInput.value.trim() });
-        toast(isEdit ? 'Location saved' : 'Location added');
+        toast(isEdit ? t("locationform.locationSaved") : t("locationform.locationAdded"));
         modal.close();
         onSaved?.();
       } catch (err) {
@@ -62,24 +62,24 @@ export function openLocationForm(location = null, { onSaved } = {}) {
            discovering in the history afterwards. */
         const holding = store.products.filter((p) => stockAt(p, location.id) > 0);
         const units = holding.length === 1
-          ? `${formatQtyIn(stockAt(holding[0], location.id), holding[0].unit)} ${unitLabel(holding[0].unit, stockAt(holding[0], location.id))} of "${holding[0].name}"`
-          : `the stock of ${holding.length} products`;
-        const sentences = [`"${location.name}" is removed.`];
+          ? t("locationform.of", { quantity: formatQtyIn(stockAt(holding[0], location.id), holding[0].unit), unit: unitLabel(holding[0].unit, stockAt(holding[0], location.id)), name: holding[0].name })
+          : t("locationform.theStockOfProducts", { count: holding.length });
+        const sentences = [t("locationform.isRemoved", { name: location.name })];
         if (homed) {
-          sentences.push(`${homed} product${homed === 1 ? ' keeps' : 's keep'} existing without a location.`);
+          sentences.push(t(homed === 1 ? 'locationform.productExistingWithoutALocation_one' : 'locationform.productExistingWithoutALocation_other', { count: homed }));
         }
         if (holding.length) {
-          sentences.push(`Whatever is on the shelf here (${units}) moves to "No location", and every move is recorded in the history.`);
+          sentences.push(t("locationform.whateverIsOnTheShelfHereMoves", { stock: units }));
         }
-        if (sentences.length === 1) sentences.push('This cannot be undone.');
+        if (sentences.length === 1) sentences.push(t("locationform.thisCannotBeUndone"));
         const ok = await confirmDialog({
-          title: 'Delete location?',
+          title: t("locationform.deleteLocation"),
           message: sentences.join(' '),
         });
         if (!ok) return;
         try {
           await store.deleteLocation(location.id);
-          toast('Location deleted', { icon: 'trash' });
+          toast(t("locationform.locationDeleted"), { icon: 'trash' });
           modal.close();
           onSaved?.();
         } catch (err) {
@@ -87,14 +87,14 @@ export function openLocationForm(location = null, { onSaved } = {}) {
           toast(t("ui.couldnt_delete_check_your_connection"), { icon: 'wifiOff' });
         }
       },
-    }, 'Delete location')
+    }, t("locationform.deleteLocation2"))
   );
 
   /* Unsaved typing must survive a mistap on the scrim. */
   const opened = `${nameInput.value}\0${noteInput.value}`;
 
   const modal = openModal({
-    title: isEdit ? 'Edit location' : 'New location',
+    title: isEdit ? t("locationform.editLocation") : t("locationform.newLocation"),
     content: form,
     unsaved: () => `${nameInput.value}\0${noteInput.value}` !== opened,
   });

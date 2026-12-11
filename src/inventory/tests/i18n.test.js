@@ -332,3 +332,47 @@ it('localizes reorder, order sheets and receiving with the same purchase quantit
     click.mockRestore();
   }
 });
+
+it.each([
+  ['zh-CN', '尚未设置库位最低库存', '编辑库位', '保持原样', '打印条码标签', '选择 CSV 文件', '件'],
+  ['en', 'No minimums set yet', 'Edit location', 'Leave unchanged', 'Print barcode labels', 'Choose a CSV file', 'units'],
+])('localizes warehouse and product tools in %s', async (
+  locale, minimums, edit, unchanged, print, csv, unit,
+) => {
+  vi.resetModules();
+  localStorage.setItem('inventory.display-language', locale);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const { store } = await import('../src/lib/store.js');
+  const { locationsView } = await import('../src/views/locations.js');
+  const { openBulkEditForm } = await import('../src/ui/bulkform.js');
+  const { openLabelForm } = await import('../src/ui/labelform.js');
+  const { openImporter } = await import('../src/ui/importer.js');
+  store.locations = [{ id: 'l1', name: 'Warehouse A' }];
+  store.products = [
+    { id: 'p1', name: 'Tea cup', quantity: 8, unit: 'each', locationId: 'l1', stock: { l1: 8 } },
+    { id: 'p2', name: 'Tea tray', quantity: 0, unit: 'each', stock: {} },
+  ];
+
+  async function verifyDialog(open, copy) {
+    open();
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog.textContent).toContain(copy);
+    dialog.querySelector('button.icon-btn').click();
+    await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  }
+
+  const root = locationsView();
+  document.body.append(root);
+  try {
+    expect(root.textContent).toContain(minimums);
+    expect(root.textContent).toContain('Warehouse A');
+    expect(root.textContent).toContain(unit);
+    expect(store.locationName('')).toBe('No location');
+    await verifyDialog(() => root.querySelector('.entity-card button.icon-btn').click(), edit);
+    await verifyDialog(() => openBulkEditForm(['p1', 'p2']), unchanged);
+    await verifyDialog(() => openLabelForm(['p1']), print);
+    await verifyDialog(() => openImporter(), csv);
+  } finally {
+    root.destroy();
+  }
+});

@@ -14,7 +14,7 @@ import { parseCSV, looksLikeHeader, autoMapColumns, rowsToDrafts, warehouseColum
 import { mergeImport, archivedMatches, kitStockMatches, importSkuConflicts } from '../lib/inventory.js';
 
 /** Placeholder for a field the file has no column for. */
-const unstated = () => el('span.muted', { title: 'Not in this file; left as it is' }, '–');
+const unstated = () => el('span.muted', { title: t("importer.notInThisFileLeftAsIt") }, '–');
 
 /** Per-dialog id prefix; see the mapping grid below. */
 let seq = 0;
@@ -41,8 +41,8 @@ export function openImporter({ onDone } = {}) {
       html: icon('fileUp', 30),
       onclick: () => fileInput.click(),
     },
-      el('span', {}, el('strong', {}, 'Choose a CSV file'), ' or drag it here'),
-      el('span.small.muted', {}, 'Columns like Name, SKU, Quantity, Location, Supplier, Purchase cost are detected automatically.')
+      el('span', {}, el('strong', {}, t("importer.chooseACsvFile")), t("importer.orDragItHere")),
+      el('span.small.muted', {}, t("importer.columnsLikeNameSkuQuantityLocationSupplier"))
     );
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('dragover'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
@@ -61,18 +61,18 @@ export function openImporter({ onDone } = {}) {
       rows = parseCSV(await file.text());
     } catch (err) {
       console.error(err);
-      toast('Couldn’t read that file', { icon: 'circleAlert' });
+      toast(t("importer.couldntReadThatFile"), { icon: 'circleAlert' });
       return;
     }
     if (!rows.length) {
-      toast('That file appears to be empty', { icon: 'circleAlert' });
+      toast(t("importer.thatFileAppearsToBeEmpty"), { icon: 'circleAlert' });
       return;
     }
     const hasHeader = looksLikeHeader(rows[0]);
-    const header = hasHeader ? rows[0] : rows[0].map((_, i) => `Column ${i + 1}`);
+    const header = hasHeader ? rows[0] : rows[0].map((_, i) => t("importer.column", { column: i + 1 }));
     const dataRows = hasHeader ? rows.slice(1) : rows;
     if (!dataRows.length) {
-      toast('No data rows found below the header', { icon: 'circleAlert' });
+      toast(t("importer.noDataRowsFoundBelowTheHeader"), { icon: 'circleAlert' });
       return;
     }
     // With a header stripped, the first data row is spreadsheet row 2 —
@@ -120,7 +120,7 @@ export function openImporter({ onDone } = {}) {
       applyBtn.setAttribute('aria-busy', String(busy));
       if (busy) {
         applyBtn.disabled = true;
-        applyBtn.textContent = 'Importing…';
+        applyBtn.textContent = t("importer.importing");
       } else {
         refresh();
       }
@@ -138,7 +138,7 @@ export function openImporter({ onDone } = {}) {
         const id = `${ns}-map-${col.key}`;
         const select = el('select.select', {
           id,
-          'aria-label': `CSV column for ${col.header}`,
+          'aria-label': t("importer.csvColumnFor", { header: col.header }),
           onchange: () => {
             const v = select.value === '' ? undefined : Number(select.value);
             if (v === undefined) delete mapping[col.key];
@@ -146,7 +146,7 @@ export function openImporter({ onDone } = {}) {
             refresh();
           },
         },
-          el('option', { value: '' }, 'Not in file'),
+          el('option', { value: '' }, t("importer.notInFile")),
           header.map((h, i) => el('option', { value: String(i), selected: mapping[col.key] === i }, h))
         );
         return el('div.field', {},
@@ -155,11 +155,11 @@ export function openImporter({ onDone } = {}) {
       })
     );
 
-    const modeSeg = el('div.segmented', { role: 'group', 'aria-label': 'When a SKU already exists' },
+    const modeSeg = el('div.segmented', { role: 'group', 'aria-label': t("importer.whenASkuAlreadyExists") },
       [
-        { key: 'update', label: 'Update product' },
-        { key: 'add', label: 'Add to stock' },
-        { key: 'skip', label: 'Skip row' },
+        { key: 'update', label: t("importer.updateProduct") },
+        { key: 'add', label: t("importer.addToStock") },
+        { key: 'skip', label: t("importer.skipRow") },
       ].map((m) => el('button', {
         type: 'button',
         'aria-pressed': String(m.key === mode),
@@ -175,9 +175,9 @@ export function openImporter({ onDone } = {}) {
     const modeHint = el('p.hint');
 
     const MODE_HINTS = {
-      update: 'Writes only the columns mapped above; every other field stays as it is.',
-      add: 'Adds the row’s quantity to what’s already on hand, instead of replacing it.',
-      skip: 'Matched rows are left alone entirely; only new SKUs are added.',
+      update: t("importer.writesOnlyTheColumnsMappedAboveEvery"),
+      add: t("importer.addsTheRowsQuantityToWhatsAlready"),
+      skip: t("importer.matchedRowsAreLeftAloneEntirelyOnly"),
     };
 
     let current = { drafts: [], errors: [] };
@@ -241,10 +241,7 @@ export function openImporter({ onDone } = {}) {
       const archivedHits = mode === 'skip' ? 0 : archivedMatches(store.products, current.drafts);
       archivedNote.hidden = !archivedHits;
       archivedNote.textContent = archivedHits
-        ? `${archivedHits} row${archivedHits === 1 ? '' : 's'} match${archivedHits === 1 ? 'es' : ''} an archived product. ${
-          mode === 'add'
-            ? 'Their stock changes, but they stay archived and hidden. Restore them first if that isn’t what you want.'
-            : 'They stay archived unless the file’s Archived column says otherwise.'}`
+        ? t(archivedHits === 1 ? 'importer.rowMatchAnArchivedProduct_one' : 'importer.rowMatchAnArchivedProduct_other', { count: archivedHits, hint: mode === 'add' ? t("importer.theirStockChangesButTheyStayArchived") : t("importer.theyStayArchivedUnlessTheFilesArchived") })
         : '';
 
       /* A quantity for a kit sold from components goes nowhere: the kit
@@ -253,17 +250,17 @@ export function openImporter({ onDone } = {}) {
       const kitHits = mode === 'skip' ? 0 : kitStockMatches(store.products, current.drafts);
       kitNote.hidden = !kitHits;
       kitNote.textContent = kitHits
-        ? `${kitHits} row${kitHits === 1 ? '' : 's'} give${kitHits === 1 ? 's' : ''} a quantity to a product sold as a kit. `
-          + `A kit like that holds stock through its components, so ${kitHits === 1 ? 'that quantity is' : 'those quantities are'} left out; `
-          + 'everything else on the row still imports.'
+        ? t(kitHits === 1 ? 'importer.rowGiveAQuantityToAProduct_one' : 'importer.rowGiveAQuantityToAProduct_other', { count: kitHits })
+          + t(kitHits === 1 ? 'importer.aKitLikeThatHoldsStockThrough_one' : 'importer.aKitLikeThatHoldsStockThrough_other')
+          + t("importer.everythingElseOnTheRowStillImports")
         : '';
 
       errorsBox.hidden = !current.errors.length;
       clear(errorsBox);
       for (const e of current.errors.slice(0, 40)) {
-        errorsBox.append(el('div', {}, `Row ${e.line}: ${e.message}`));
+        errorsBox.append(el('div', {}, t("importer.row", { line: e.line, message: e.message })));
       }
-      if (current.errors.length > 40) errorsBox.append(el('div', {}, `and ${current.errors.length - 40} more`));
+      if (current.errors.length > 40) errorsBox.append(el('div', {}, t("importer.andMore", { count: current.errors.length - 40 })));
 
       /* Preview: first rows as they will be imported. */
       clear(previewWrap);
@@ -271,7 +268,7 @@ export function openImporter({ onDone } = {}) {
       previewWrap.append(el('table.table', {},
         el('thead', {}, el('tr', {},
           [t("ui.name"), 'SKU', t("ui.category"), t("stock.quantityShort"), t("ui.location"), t("ui.supplier"), t("ui.cost")].map((h) =>
-            el(h === 'Qty' || h === 'Cost' ? 'th.num' : 'th', { scope: 'col' }, h))
+            el(h === t("stock.quantityShort") || h === t("ui.cost") ? 'th.num' : 'th', { scope: 'col' }, h))
         )),
         el('tbody', {}, shown.map((dr) => el('tr', {},
           el('td', {}, el('div.cell-main', {}, dr.name),
@@ -294,20 +291,20 @@ export function openImporter({ onDone } = {}) {
       ));
       if (current.drafts.length > shown.length) {
         previewWrap.append(el('p.small.muted', { style: { padding: '8px 12px' } },
-          `and ${current.drafts.length - shown.length} more rows`));
+          t("importer.andMoreRows", { count: current.drafts.length - shown.length })));
       }
 
       applyBtn.disabled = applying || blocked || !current.drafts.length;
       applyBtn.textContent = current.drafts.length
-        ? `Import ${current.drafts.length} row${current.drafts.length === 1 ? '' : 's'}`
-        : 'Nothing to import';
+        ? t(current.drafts.length === 1 ? 'importer.importRow_one' : 'importer.importRow_other', { count: current.drafts.length })
+        : t("importer.nothingToImport");
     }
 
     append(body, [
-      el('h3.section-title', {}, 'Columns'),
+      el('h3.section-title', {}, t("importer.columns")),
       mapGrid,
       warehouseFields,
-      el('h3.section-title', {}, 'If a SKU already exists'),
+      el('h3.section-title', {}, t("importer.ifASkuAlreadyExists")),
       el('div.field', {}, modeSeg, modeHint),
       el('h3.section-title', {}, t("ui.preview")),
       summary,
@@ -317,7 +314,7 @@ export function openImporter({ onDone } = {}) {
       previewWrap,
       errorsBox,
       store.hasData && el('p.small.muted', { style: { margin: '12px 0 0', display: 'flex', gap: '7px' }, html: icon('shield', 15, 2) },
-        el('span', {}, 'A snapshot of your current data is saved first. You can restore it from Settings.')),
+        el('span', {}, t("importer.aSnapshotOfYourCurrentDataIs"))),
       el('div.row.row-end', {},
         backBtn,
         applyBtn
@@ -329,13 +326,13 @@ export function openImporter({ onDone } = {}) {
       setBusy(true);
       try {
         const res = await store.applyImport(current.drafts, mode);
-        toast(`Imported: ${res.created} new, ${res.updated} updated${res.skipped ? `, ${res.skipped} skipped` : ''}`);
+        toast(t("importer.importedNewUpdated", { created: res.created, updated: res.updated, skipped: res.skipped ? t("importer.skipped", { count: res.skipped }) : '' }));
         modal.close();
         onDone?.();
       } catch (err) {
         console.error(err);
         setBusy(false);
-        toast('Import failed. Check your connection', { icon: 'wifiOff' });
+        toast(t("importer.importFailedCheckYourConnection"), { icon: 'wifiOff' });
       }
     });
 

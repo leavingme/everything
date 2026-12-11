@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Variant families, in three small sheets:
  *
@@ -33,8 +34,8 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
   const nameInput = el('input.input', {
     maxLength: 120,
     value: product.name,
-    'aria-label': 'Family name',
-    placeholder: 'e.g. Cotton Shirt',
+    'aria-label': t("familyform.familyName"),
+    placeholder: t("familyform.egCottonShirt"),
     oninput: syncPreview,
   });
 
@@ -47,8 +48,8 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
       maxLength: 24,
       value,
       list: 'family-axes',
-      placeholder: 'e.g. Size',
-      'aria-label': 'Axis name',
+      placeholder: t("familyform.egSize"),
+      'aria-label': t("familyform.axisName"),
       oninput: () => { renderValues(); syncPreview(); },
     });
   }
@@ -62,12 +63,12 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
       const existing = valueInputs.get(axis);
       const input = existing || el('input.input', {
         maxLength: 40,
-        placeholder: axis === 'Size' ? 'e.g. M' : 'e.g. Navy',
-        'aria-label': `${axis} of this one`,
+        placeholder: axis === 'Size' ? t("familyform.egM") : t("familyform.egNavy"),
+        'aria-label': t("familyform.ofThisOne", { axis: axis }),
         oninput: syncPreview,
       });
       valueInputs.set(axis, input);
-      valuesWrap.append(el('div.field', {}, el('label', {}, `This one’s ${axis.toLowerCase()}`), input));
+      valuesWrap.append(el('div.field', {}, el('label', {}, t("familyform.thisOnes", { axis: axis.toLowerCase() })), input));
     }
   }
 
@@ -84,12 +85,12 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
     const family = { name: nameInput.value.trim() || product.name, axes };
     const label = variantLabel(values_(), axes);
     preview.textContent = axes.length
-      ? `This product becomes “${variantName(family, values_())}”${label ? '' : '. Give it a value to tell it apart'}.`
-      : 'Name at least one axis: what makes your variants different.';
+      ? t("familyform.thisProductBecomes", { name: variantName(family, values_()), hint: label ? '' : t("familyform.giveItAValueToTellIt") })
+      : t("familyform.nameAtLeastOneAxisWhatMakes");
     submit.disabled = !axes.length;
   }
 
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Make it a family');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("familyform.makeItAFamily"));
   const form = el('form', {
     onsubmit: async (e) => {
       e.preventDefault();
@@ -102,26 +103,26 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
         });
         modal.close();
         onSaved?.(family);
-        toast('Family created. Add the next variant', {
+        toast(t("familyform.familyCreatedAddTheNextVariant"), {
           icon: 'boxes',
-          action: { label: 'Add variant', onClick: () => openVariantForm(family) },
+          action: { label: t("familyform.addVariant"), onClick: () => openVariantForm(family) },
         });
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast(err?.message || 'Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(err?.message || t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
       }
     },
   },
     el('datalist', { id: 'family-axes' }, AXIS_SUGGESTIONS.map((a) => el('option', { value: a }))),
     el('p.confirm-message', { style: { marginBottom: '14px' } },
       el('strong', {}, product.name),
-      ' keeps its stock, its history, and its codes. It just becomes the first variant of a family, '
-      + 'and the details its variants share move to the family.'),
-    el('div.field', {}, el('label', {}, 'Family name'), nameInput),
+      t("familyform.keepsItsStockItsHistoryAndIts")
+      + t("familyform.andTheDetailsItsVariantsShareMove")),
+    el('div.field', {}, el('label', {}, t("familyform.familyName")), nameInput),
     el('div.field-grid', {},
-      el('div.field', {}, el('label', {}, 'First axis'), axisInputs[0]),
-      el('div.field', {}, el('label', {}, `Second axis (optional, max ${MAX_AXES})`), axisInputs[1])
+      el('div.field', {}, el('label', {}, t("familyform.firstAxis")), axisInputs[0]),
+      el('div.field', {}, el('label', {}, t("familyform.secondAxisOptionalMax", { max: MAX_AXES })), axisInputs[1])
     ),
     valuesWrap,
     preview,
@@ -130,7 +131,7 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
 
   renderValues();
   syncPreview();
-  const modal = openModal({ title: 'Make this a family', content: form });
+  const modal = openModal({ title: t("familyform.makeThisAFamily"), content: form });
 }
 
 /* ---------- Add a variant ---------- */
@@ -145,15 +146,15 @@ export function openVariantForm(family, { onSaved } = {}) {
     const input = el('input.input', {
       maxLength: 40,
       'aria-label': axis,
-      placeholder: axis === 'Size' ? 'e.g. L' : 'e.g. Navy',
+      placeholder: axis === 'Size' ? t("familyform.egL") : t("familyform.egNavy"),
       oninput: syncPreview,
     });
     valueInputs.set(axis, input);
     return el('div.field', {}, el('label', {}, axis), input);
   }));
 
-  const sku = el('input.input', { ...CODE_FIELD, maxLength: 60, placeholder: 'e.g. SHIRT-L' });
-  const barcode = el('input.input', { ...CODE_FIELD, maxLength: 60, inputmode: 'numeric', placeholder: 'Scan or type' });
+  const sku = el('input.input', { ...CODE_FIELD, maxLength: 60, placeholder: t("familyform.egShirtl") });
+  const barcode = el('input.input', { ...CODE_FIELD, maxLength: 60, inputmode: 'numeric', placeholder: t("familyform.scanOrType") });
   const cost = el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', placeholder: '0.00' });
   const quantity = el('input.input', {
     type: 'number', min: 0, step: counted ? 1 : 'any',
@@ -172,12 +173,12 @@ export function openVariantForm(family, { onSaved } = {}) {
   function syncPreview() {
     const label = variantLabel(values_(), family.axes);
     preview.textContent = label
-      ? `Adds “${variantName(family, values_())}”, sharing the family’s category, unit, supplier, price and threshold.`
-      : `Give it ${family.axes.length > 1 ? 'its values' : `a ${family.axes[0].toLowerCase()}`}. That’s what tells it apart.`;
+      ? t("familyform.addsSharingTheFamilysCategoryUnitSupplier", { name: variantName(family, values_()) })
+      : t("familyform.giveItThatsWhatTellsItApart", { field: family.axes.length > 1 ? t("familyform.itsValues") : t("familyform.a", { axis: family.axes[0].toLowerCase() }) });
     submit.disabled = !label;
   }
 
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Add variant');
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("familyform.addVariant"));
   const form = el('form', {
     onsubmit: async (e) => {
       e.preventDefault();
@@ -185,7 +186,7 @@ export function openVariantForm(family, { onSaved } = {}) {
       const clash = code ? store.productBySku(code) : null;
       skuErr.hidden = !clash;
       if (clash) {
-        skuErr.textContent = `"${clash.name}" already uses this SKU.`;
+        skuErr.textContent = t("familyform.alreadyUsesThisSku", { name: clash.name });
         sku.focus();
         return;
       }
@@ -200,8 +201,8 @@ export function openVariantForm(family, { onSaved } = {}) {
       if (owner) {
         const asBarcode = String(owner.barcode ?? '').trim().toLowerCase() === scanned.toLowerCase();
         barcodeErr.textContent = asBarcode
-          ? `"${owner.name}" already uses this barcode.`
-          : `"${owner.name}" uses this as its SKU, and a scan matches either. This would hide it.`;
+          ? t("productform.alreadyUsesThisBarcode", { name: owner.name })
+          : t("productform.usesThisAsItsSkuAndA", { name: owner.name });
         barcode.focus();
         return;
       }
@@ -220,21 +221,21 @@ export function openVariantForm(family, { onSaved } = {}) {
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast(err?.message || 'Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(err?.message || t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
       }
     },
   },
     el('p.confirm-message', { style: { marginBottom: '14px' } },
-      'A new variant of ', el('strong', {}, family.name),
-      '. Only what differs is asked for; the rest comes from the family.'),
+      t("familyform.aNewVariantOf"), el('strong', {}, family.name),
+      t("familyform.onlyWhatDiffersIsAskedForThe")),
     valuesWrap,
     el('div.field-grid', {},
       el('div.field', {}, el('label', {}, 'SKU'), sku, skuErr),
-      el('div.field', {}, el('label', {}, 'Barcode'), barcode, barcodeErr)
+      el('div.field', {}, el('label', {}, t("ui.barcode")), barcode, barcodeErr)
     ),
     el('div.field-grid', {},
-      el('div.field', {}, el('label', {}, 'Purchase cost per unit'), cost),
-      el('div.field', {}, el('label', {}, 'Opening stock'), quantity)
+      el('div.field', {}, el('label', {}, t("ui.purchase_cost_per_unit")), cost),
+      el('div.field', {}, el('label', {}, t("ui.opening_stock")), quantity)
     ),
     preview,
     submit
@@ -242,7 +243,7 @@ export function openVariantForm(family, { onSaved } = {}) {
 
   syncPreview();
   const modal = openModal({
-    title: 'Add a variant',
+    title: t("products.addAVariant"),
     content: form,
     unsaved: () => [...valueInputs.values()].some((i) => i.value.trim() !== '')
       || sku.value.trim() !== '' || barcode.value.trim() !== ''
@@ -258,31 +259,31 @@ export function openFamilyForm(family, { onSaved } = {}) {
 
   const f = {
     name: el('input.input', { maxLength: 120, value: family.name, required: true }),
-    category: el('input.input', { maxLength: 60, value: family.category || '', placeholder: 'e.g. Clothing' }),
+    category: el('input.input', { maxLength: 60, value: family.category || '', placeholder: t("familyform.egClothing") }),
     unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: normalizeUnit(family.unit), placeholder: 'each' }),
     price: el('input.input', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
-      value: family.price ?? '', placeholder: 'Optional',
+      value: family.price ?? '', placeholder: t("ui.optional"),
     }),
     lowStock: el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: family.lowStock ?? '', placeholder: `Default (${store.settings.defaultLowStock})`,
+      value: family.lowStock ?? '', placeholder: t("productform.default", { threshold: store.settings.defaultLowStock }),
     }),
     supplier: el('select.select', {}),
     notes: el('textarea.textarea', { maxLength: 500, value: family.notes || '' }),
   };
-  f.supplier.append(el('option', { value: '' }, 'No supplier'));
+  f.supplier.append(el('option', { value: '' }, t("bulkform.noSupplier")));
   for (const s of store.suppliers) {
     f.supplier.append(el('option', { value: s.id, selected: s.id === family.supplierId }, s.name));
   }
 
   const axisInputs = [0, 1].map((i) => el('input.input', {
     ...CODE_FIELD, maxLength: 24, value: family.axes[i] || '',
-    list: 'family-axes-edit', placeholder: i ? 'Optional' : 'e.g. Size',
-    'aria-label': `Axis ${i + 1}`,
+    list: 'family-axes-edit', placeholder: i ? t("ui.optional") : t("familyform.egSize"),
+    'aria-label': t("familyform.axis", { number: i + 1 }),
   }));
 
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, `Save: ${variants.length} variant${variants.length === 1 ? '' : 's'}`);
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t(variants.length === 1 ? 'familyform.saveVariant_one' : 'familyform.saveVariant_other', { count: variants.length }));
   const form = el('form', {
     onsubmit: async (e) => {
       e.preventDefault();
@@ -300,47 +301,47 @@ export function openFamilyForm(family, { onSaved } = {}) {
           lowStock: f.lowStock.value.trim() === '' ? null : Math.max(0, f.lowStock.valueAsNumber || 0),
           notes: f.notes.value.trim(),
         });
-        toast('Family saved: every variant updated', { icon: 'boxes' });
+        toast(t("familyform.familySavedEveryVariantUpdated"), { icon: 'boxes' });
         modal.close();
         onSaved?.();
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
       }
     },
   },
     el('datalist', { id: 'family-axes-edit' }, AXIS_SUGGESTIONS.map((a) => el('option', { value: a }))),
     el('p.confirm-message', { style: { marginBottom: '14px' } },
-      'These are the details every variant shares. Saving writes them to all ',
-      el('strong', {}, `${variants.length} variant${variants.length === 1 ? '' : 's'}`),
-      ' at once.'),
-    el('div.field', {}, el('label', {}, 'Family name'), f.name),
+      t("familyform.theseAreTheDetailsEveryVariantShares"),
+      el('strong', {}, t(variants.length === 1 ? 'product.variant_one' : 'product.variant_other', { count: variants.length })),
+      t("familyform.atOnce")),
+    el('div.field', {}, el('label', {}, t("familyform.familyName")), f.name),
     el('div.field-grid', {},
-      el('div.field', {}, el('label', {}, 'First axis'), axisInputs[0]),
-      el('div.field', {}, el('label', {}, 'Second axis'), axisInputs[1])
+      el('div.field', {}, el('label', {}, t("familyform.firstAxis")), axisInputs[0]),
+      el('div.field', {}, el('label', {}, t("familyform.secondAxis")), axisInputs[1])
     ),
     el('div.field-grid', {},
-      el('div.field', {}, el('label', {}, 'Category'), f.category),
-      el('div.field', {}, el('label', {}, 'Unit of measure'), f.unit)
+      el('div.field', {}, el('label', {}, t("ui.category")), f.category),
+      el('div.field', {}, el('label', {}, t("ui.unit_of_measure")), f.unit)
     ),
     el('div.field-grid', {},
-      el('div.field', {}, el('label', {}, 'Selling price'), f.price),
-      el('div.field', {}, el('label', {}, 'Low stock alert at'), f.lowStock)
+      el('div.field', {}, el('label', {}, t("familyform.sellingPrice")), f.price),
+      el('div.field', {}, el('label', {}, t("bulkform.lowStockAlertAt")), f.lowStock)
     ),
-    el('div.field', {}, el('label', {}, 'Supplier'), el('div.select-wrap', {}, f.supplier)),
-    el('div.field', {}, el('label', {}, 'Notes'), f.notes),
+    el('div.field', {}, el('label', {}, t("ui.supplier")), el('div.select-wrap', {}, f.supplier)),
+    el('div.field', {}, el('label', {}, t("ui.notes")), f.notes),
     variantList(),
     submit,
     el('div.form-actions', {},
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('plus', 16, 2.2),
         onclick: () => { modal.close(); openVariantForm(family, { onSaved }); },
-      }, ' Add variant'),
+      }, t("productform.addVariant")),
       el('button.btn.btn-secondary', {
         type: 'button', html: icon('move', 16, 2),
         onclick: dissolve,
-      }, ' Split up')
+      }, t("familyform.splitUp"))
     )
   );
 
@@ -348,7 +349,7 @@ export function openFamilyForm(family, { onSaved } = {}) {
   function variantList() {
     if (!variants.length) return null;
     return el('div.field', {},
-      el('label', {}, 'Variants'),
+      el('label', {}, t("productform.variants")),
       el('div.stock-split', {}, variants.map((p) => el('div', {},
         el('span.grow', {}, variantLabel(p.axes, family.axes) || p.name,
           p.sku ? el('span.small.muted.mono', {}, ` ${p.sku}`) : null),
@@ -359,20 +360,20 @@ export function openFamilyForm(family, { onSaved } = {}) {
 
   async function dissolve() {
     const ok = await confirmDialog({
-      title: 'Split this family up?',
-      message: `Its ${variants.length} variant${variants.length === 1 ? '' : 's'} stay as standalone products with the same stock, codes, and history. Only the grouping goes.`,
-      confirmLabel: 'Split up',
+      title: t("familyform.splitThisFamilyUp"),
+      message: t(variants.length === 1 ? 'familyform.itsVariantStayAsStandaloneProductsWith_one' : 'familyform.itsVariantStayAsStandaloneProductsWith_other', { count: variants.length }),
+      confirmLabel: t("familyform.splitUp2"),
       danger: false,
     });
     if (!ok) return;
     try {
       const n = await store.dissolveFamily(family.id);
-      toast(`Split into ${n} product${n === 1 ? '' : 's'}`, { icon: 'boxes' });
+      toast(t(n === 1 ? 'familyform.splitIntoProduct_one' : 'familyform.splitIntoProduct_other', { count: n }), { icon: 'boxes' });
       modal.close();
       onSaved?.();
     } catch (err) {
       console.error(err);
-      toast('Couldn’t split. Check your connection', { icon: 'wifiOff' });
+      toast(t("familyform.couldntSplitCheckYourConnection"), { icon: 'wifiOff' });
     }
   }
 
@@ -382,7 +383,7 @@ export function openFamilyForm(family, { onSaved } = {}) {
   ]);
   const opened = state();
   const modal = openModal({
-    title: 'Edit family',
+    title: t("familyform.editFamily"),
     content: form,
     unsaved: () => state() !== opened,
   });

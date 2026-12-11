@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Demand: how fast stock actually leaves, and what that implies for
  * thresholds and order quantities. Pure — no DOM, no Puter;
@@ -13,7 +14,7 @@
  */
 
 import { movementByProduct, logReach } from './reports.js';
-import { roundQty, packSizeOf, isCountUnit } from './units.js';
+import { roundQty, packSizeOf, isCountUnit, unitLabel } from './units.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -120,16 +121,16 @@ export function rateLabel(perDay, unit, formatRate) {
   const rate = Number(perDay) || 0;
   if (rate <= 0) return '';
   const n = rate >= 10 ? Math.round(rate) : Math.round(rate * 10) / 10;
-  return formatRate?.(n, unit) ?? `≈${n} ${isCountUnit(unit) ? (n === 1 ? 'unit' : 'units') : unit} a day`;
+  return formatRate?.(n, unit) ?? t('demand.perDay', { rate: n, unit: isCountUnit(unit) ? unitLabel(unit, n) : unit });
 }
 
 /** "4 days of cover", "half a day of cover", "out of stock". */
 export function coverLabel(cover, copy = {}) {
   if (cover === null || cover === undefined) return '';
-  if (cover <= 0) return copy.empty ?? 'out of stock';
-  if (cover < 1) return copy.underDay ?? 'under a day of cover';
+  if (cover <= 0) return copy.empty ?? t("demand.outOfStock");
+  if (cover < 1) return copy.underDay ?? t("demand.underADayOfCover");
   const n = cover >= 10 ? Math.round(cover) : Math.round(cover * 10) / 10;
-  return copy.days?.(n) ?? `${n} day${n === 1 ? '' : 's'} of cover`;
+  return copy.days?.(n) ?? t(n === 1 ? 'demand.dayOfCover_one' : 'demand.dayOfCover_other', { count: n });
 }
 
 const round1 = (n) => Math.round(n * 10) / 10;

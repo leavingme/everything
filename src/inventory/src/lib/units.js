@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 /**
  * Units of measure. A product is either counted ("each": boxes, mice,
  * notebooks) or measured (kg, litres, metres). Counted stock stays in
@@ -15,16 +16,16 @@ export const EACH = 'each';
 
 /** Suggested units, in the order the picker offers them. */
 export const UNIT_SUGGESTIONS = [
-  { key: EACH, label: 'each (a count of items)' },
-  { key: 'kg', label: 'kilograms' },
-  { key: 'g', label: 'grams' },
-  { key: 'lb', label: 'pounds' },
-  { key: 'oz', label: 'ounces' },
-  { key: 'L', label: 'litres' },
-  { key: 'mL', label: 'millilitres' },
-  { key: 'm', label: 'metres' },
-  { key: 'cm', label: 'centimetres' },
-  { key: 'ft', label: 'feet' },
+  { key: EACH, label: t("units.eachACountOfItems") },
+  { key: 'kg', label: t("units.kilograms") },
+  { key: 'g', label: t("units.grams") },
+  { key: 'lb', label: t("units.pounds") },
+  { key: 'oz', label: t("units.ounces") },
+  { key: 'L', label: t("units.litres") },
+  { key: 'mL', label: t("units.millilitres") },
+  { key: 'm', label: t("units.metres") },
+  { key: 'cm', label: t("units.centimetres") },
+  { key: 'ft', label: t("units.feet") },
 ];
 
 /** Normalize what the user typed; blank means the default, "each". */
@@ -70,6 +71,7 @@ export function formatQtyIn(n, unit) {
 /** The word after the number: "units" for counts, the unit otherwise. */
 export function unitLabel(unit, n = 2) {
   if (!isCountUnit(unit)) return normalizeUnit(unit);
+  if (language === 'zh-CN') return t('ui.count_unit_each');
   return Math.abs(Number(n)) === 1 ? 'unit' : 'units';
 }
 
@@ -98,8 +100,10 @@ function plural(word) {
 
 /** What one pack is called: "case", "box", or just "pack". */
 export function packLabel(product, n = 2) {
-  const name = String(product?.packName ?? '').trim() || 'pack';
-  return Math.abs(Number(n)) === 1 ? name : plural(name);
+  const name = String(product?.packName ?? '').trim();
+  if (language === 'zh-CN') return name || t('units.pack');
+  const label = name || 'pack';
+  return Math.abs(Number(n)) === 1 ? label : plural(label);
 }
 
 /** Units in `packs` packs, rounded the way the unit allows. */
@@ -114,7 +118,7 @@ export function packSummary(packs, product) {
   const size = packSizeOf(product);
   if (!size) return '';
   const total = packsToUnits(packs, product);
-  return `${formatQtyIn(packs, EACH)} ${packLabel(product, packs)} of ${formatQtyIn(size, product.unit)} = ${qtyWithUnit(total, product.unit)}`;
+  return t("units.of", { packs: formatQtyIn(packs, EACH), pack: packLabel(product, packs), size: formatQtyIn(size, product.unit), total: qtyWithUnit(total, product.unit) });
 }
 
 /** Value of a quantity at a unit cost, rounded to cents. */

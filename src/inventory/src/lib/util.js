@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 /**
  * A list to walk, whatever arrived. Every array-shaped field the app
  * stores — a kit's components, an order's lines, a product's sources,
@@ -145,15 +146,15 @@ export function dateStamp(d = new Date()) {
 /** "2 hours ago", "3d ago" style relative time for activity rows. */
 export function timeAgo(ts, now = Date.now()) {
   const s = Math.max(0, Math.floor((now - ts) / 1000));
-  if (s < 60) return 'just now';
+  if (s < 60) return t("util.justNow");
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t("util.mAgo", { count: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return t("util.hAgo", { count: h });
   const d = Math.floor(h / 24);
-  if (d < 30) return `${d}d ago`;
+  if (d < 30) return t("util.dAgo", { count: d });
   const date = new Date(ts);
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(language, { month: 'short', day: 'numeric' });
 }
 
 /** Debounce: trailing-edge only. */

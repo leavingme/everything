@@ -11,7 +11,7 @@
  * Bump the version to retire old caches on deploy.
  */
 
-const CACHE = 'inv-shell-v12';
+const CACHE = 'inv-shell-v13';
 
 const PRECACHE = [
   './',

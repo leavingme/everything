@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Global quick search / command palette. Ctrl/Cmd+K (or "/" outside a
  * field) from anywhere; one box that reaches products (adjust stock or
@@ -29,24 +30,24 @@ import { toast } from './toast.js';
 function commandEntries() {
   const go = (hash) => () => { location.hash = hash; };
   return [
-    { kind: 'action', icon: 'plus', label: 'Add product', run: () => openProductForm() },
+    { kind: 'action', icon: 'plus', label: t("palette.addProduct"), run: () => openProductForm() },
     {
-      kind: 'action', icon: 'barcode', label: 'Scan a barcode',
+      kind: 'action', icon: 'barcode', label: t("palette.scanABarcode"),
       run: () => openScanner({
-        title: 'Scan to adjust stock',
-        hint: 'Scan an item to open its stock dialog.',
+        title: t("ui.scan_to_adjust_stock"),
+        hint: t("palette.scanAnItemToOpenItsStock"),
         onCode: (code) => {
           const hit = store.productByCode(code);
-          if (!hit) { toast(`No product with code ${code}`, { icon: 'circleAlert' }); return false; }
+          if (!hit) { toast(t("palette.noProductWithCode", { code: code }), { icon: 'circleAlert' }); return false; }
           openStockForm(hit.id);
         },
       }),
     },
-    { kind: 'action', icon: 'fileUp', label: 'Import CSV', run: () => openImporter() },
+    { kind: 'action', icon: 'fileUp', label: t("ui.import_csv"), run: () => openImporter() },
     {
-      kind: 'action', icon: 'fileDown', label: 'Export products CSV',
+      kind: 'action', icon: 'fileDown', label: t("palette.exportProductsCsv"),
       run: () => {
-        if (!store.products.length) { toast('Nothing to export yet', { icon: 'info' }); return; }
+        if (!store.products.length) { toast(t("palette.nothingToExportYet"), { icon: 'info' }); return; }
         downloadFile(`inventory-${dateStamp()}.csv`, productsToCSV(sortProducts(store.products, 'name', 1), {
           locations: store.locations, suppliers: store.suppliers,
         }));
@@ -54,16 +55,16 @@ function commandEntries() {
         toast(`Exported ${n} product${n === 1 ? '' : 's'}`, { icon: 'fileDown' });
       },
     },
-    { kind: 'action', icon: 'packageMinus', label: store.takeout ? 'Resume taking stock out' : 'Take stock out', run: go('#/takeout') },
-    { kind: 'action', icon: 'clipboard', label: store.stocktake ? 'Resume the stocktake' : 'Start a stocktake', run: go('#/stocktake') },
-    { kind: 'view', icon: 'dashboard', label: 'Overview', run: go('#/') },
-    { kind: 'view', icon: 'package', label: 'Products', run: go('#/products') },
-    { kind: 'view', icon: 'cart', label: 'Reorder', run: go('#/reorder') },
-    { kind: 'view', icon: 'history', label: 'History', run: go('#/history') },
-    { kind: 'view', icon: 'chart', label: 'Reports', run: go('#/reports') },
-    { kind: 'view', icon: 'pin', label: 'Locations', run: go('#/locations') },
-    { kind: 'view', icon: 'truck', label: 'Suppliers', run: go('#/suppliers') },
-    { kind: 'view', icon: 'gear', label: 'Settings', run: go('#/settings') },
+    { kind: 'action', icon: 'packageMinus', label: store.takeout ? t("palette.resumeTakingStockOut") : t("palette.takeStockOut"), run: go('#/takeout') },
+    { kind: 'action', icon: 'clipboard', label: store.stocktake ? t("palette.resumeTheStocktake") : t("palette.startAStocktake"), run: go('#/stocktake') },
+    { kind: 'view', icon: 'dashboard', label: t("nav.overview"), run: go('#/') },
+    { kind: 'view', icon: 'package', label: t("nav.products"), run: go('#/products') },
+    { kind: 'view', icon: 'cart', label: t("ui.reorder"), run: go('#/reorder') },
+    { kind: 'view', icon: 'history', label: t("palette.history"), run: go('#/history') },
+    { kind: 'view', icon: 'chart', label: t("ui.reports"), run: go('#/reports') },
+    { kind: 'view', icon: 'pin', label: t("palette.locations"), run: go('#/locations') },
+    { kind: 'view', icon: 'truck', label: t("ui.suppliers"), run: go('#/suppliers') },
+    { kind: 'view', icon: 'gear', label: t("nav.settings"), run: go('#/settings') },
   ];
 }
 
@@ -92,19 +93,19 @@ export function openPalette() {
     // holds codes as often as words.
     ...CODE_FIELD,
     type: 'text',
-    placeholder: 'Search products, suppliers, actions…',
-    'aria-label': 'Quick search',
+    placeholder: t("palette.searchProductsSuppliersActions"),
+    'aria-label': t("palette.quickSearch"),
     role: 'combobox',
     'aria-expanded': 'true',
     'aria-controls': LIST_ID,
     'aria-autocomplete': 'list',
     autocomplete: 'off',
   });
-  const list = el('div.palette-list', { id: LIST_ID, role: 'listbox', 'aria-label': 'Results' });
+  const list = el('div.palette-list', { id: LIST_ID, role: 'listbox', 'aria-label': t("palette.results") });
   /* Only shown while the active row has a second action, so the
      shortcut is discoverable instead of hidden knowledge. */
   const editHint = el('span.palette-hint', { hidden: true }, `${isApple ? '⌥' : 'Alt'} ↵ edit`);
-  const panel = el('div.palette-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Quick search' },
+  const panel = el('div.palette-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t("palette.quickSearch") },
     el('div.palette-head', { html: icon('search', 17, 2) }, input, editHint, el('span.palette-hint', {}, 'esc')),
     list
   );
@@ -117,7 +118,7 @@ export function openPalette() {
   function addToBasket(p) {
     store.addToTakeout(p.id)
       .then(() => { location.hash = '#/takeout'; })
-      .catch(() => toast('Couldn’t add that. Check your connection', { icon: 'wifiOff' }));
+      .catch(() => toast(t("palette.couldntAddThatCheckYourConnection"), { icon: 'wifiOff' }));
   }
 
   /** Flat, renderable result rows; `active` walks this list. */
@@ -139,11 +140,11 @@ export function openPalette() {
       );
       for (const p of products) {
         out.push({
-          section: 'Products',
+          section: t("nav.products"),
           icon: 'package',
           label: p.name,
           sub: [
-            `${formatQtyIn(p.quantity, p.unit)} ${unitLabel(p.unit, p.quantity)} on hand`,
+            t("palette.onHand", { quantity: formatQtyIn(p.quantity, p.unit), unit: unitLabel(p.unit, p.quantity) }),
             p.sku,
           ].filter(Boolean).join(' · '),
           // The product's own page: everything about it, and every
@@ -154,31 +155,31 @@ export function openPalette() {
           // finding a product while one is open means adding it.
           ...(store.takeout ? {
             run: () => addToBasket(p),
-            sub: `Add to the basket · ${formatQtyIn(p.quantity, p.unit)} ${unitLabel(p.unit, p.quantity)} on hand`,
+            sub: t("palette.addToTheBasketOnHand", { quantity: formatQtyIn(p.quantity, p.unit), unit: unitLabel(p.unit, p.quantity) }),
           } : {}),
         });
       }
       for (const s of searchRank(store.suppliers, q, (x) => [x.name, x.contact], { limit: 4 })) {
         out.push({
-          section: 'Suppliers', icon: 'truck', label: s.name,
+          section: t("ui.suppliers"), icon: 'truck', label: s.name,
           sub: s.email || s.phone || '',
           run: () => openSupplierForm(s),
         });
       }
       for (const l of searchRank(store.locations, q, (x) => [x.name], { limit: 4 })) {
         out.push({
-          section: 'Locations', icon: 'pin', label: l.name,
-          sub: 'Products at this location',
+          section: t("palette.locations"), icon: 'pin', label: l.name,
+          sub: t("palette.productsAtThisLocation"),
           run: () => { location.hash = `#/products?location=${encodeURIComponent(l.id)}`; },
         });
       }
       for (const c of searchRank(commandEntries(), q, (x) => [x.label], { limit: 6 })) {
-        out.push({ section: c.kind === 'view' ? 'Go to' : 'Actions', icon: c.icon, label: c.label, run: c.run });
+        out.push({ section: c.kind === 'view' ? t("palette.goTo") : t("ui.actions"), icon: c.icon, label: c.label, run: c.run });
       }
     } else {
       // An empty box is keyboard navigation: the verbs, then the views.
       for (const c of commandEntries()) {
-        out.push({ section: c.kind === 'view' ? 'Go to' : 'Actions', icon: c.icon, label: c.label, run: c.run });
+        out.push({ section: c.kind === 'view' ? t("palette.goTo") : t("ui.actions"), icon: c.icon, label: c.label, run: c.run });
       }
     }
     return out;
@@ -206,7 +207,7 @@ export function openPalette() {
     active = Math.max(0, Math.min(active, rows.length - 1));
     clear(list);
     if (!rows.length) {
-      list.append(el('p.palette-empty', {}, `Nothing matches “${input.value.trim()}”.`));
+      list.append(el('p.palette-empty', {}, t("palette.nothingMatches", { query: input.value.trim() })));
       syncActive();
       return;
     }
@@ -237,8 +238,8 @@ export function openPalette() {
           type: 'button',
           tabindex: -1,
           html: icon('pencil', 15),
-          'aria-label': `Edit ${row.label}`,
-          title: 'Edit',
+          'aria-label': t("locations.edit", { name: row.label }),
+          title: t("ui.edit"),
           onclick: (e) => { e.stopPropagation(); pick({ ...row, run: row.edit }); },
         }) : null
       );

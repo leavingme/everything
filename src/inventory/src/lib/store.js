@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Data layer on top of Puter KV. Everything lives under a handful of
  * collection projections plus immutable inv:op:v1:<uuid> commits.
@@ -602,6 +603,10 @@ class Store extends EventTarget {
   }
 
   /** Human name for a bucket key, for logs and lists. */
+  locationDisplayName(locationId) {
+    return this.locationById(locationId)?.name || t('stock.locationUnassigned');
+  }
+
   locationName(locationId) {
     if (!locationId) return UNASSIGNED_LABEL;
     return this.locationById(locationId)?.name || UNASSIGNED_LABEL;
@@ -1776,7 +1781,7 @@ class Store extends EventTarget {
     // Applying a count scoped here after the stock moved to Unassigned
     // would write the counts into a dead key and double what's on hand.
     if (this.stocktake?.scope?.locationId === id) {
-      return 'This location is being counted; finish or cancel the stocktake first';
+      return t("store.thisLocationIsBeingCountedFinishOr");
     }
     // The same corruption the other way: a session scoped on "No
     // location" froze its counts before this location's stock arrived
@@ -1784,7 +1789,7 @@ class Store extends EventTarget {
     // existence.
     if (this.stocktake?.scope?.locationId === UNASSIGNED
         && this.products.some((p) => stockAt(p, id) > 0)) {
-      return 'This location’s stock would join “No location”, which is being counted; finish or cancel the stocktake first';
+      return t("store.thisLocationsStockWouldJoinNoLocation");
     }
     return '';
   }

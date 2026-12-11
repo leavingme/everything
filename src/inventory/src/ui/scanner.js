@@ -36,8 +36,8 @@ export function cameraScanSupported() {
  * dialog stays up for the next item.
  */
 export function openScanner({
-  title = 'Scan a barcode',
-  hint = 'Point the camera at the barcode, or type the code below.',
+  title = t("palette.scanABarcode"),
+  hint = t("scanner.pointTheCameraAtTheBarcodeOr"),
   continuous = false,
   onCode,
 } = {}) {
@@ -49,7 +49,7 @@ export function openScanner({
 
   const manual = el('input.input', {
     ...CODE_FIELD,
-    placeholder: 'e.g. 5901234123457',
+    placeholder: t("scanner.eg5901234123457"),
     'aria-label': t("ui.barcode"),
     autocomplete: 'off',
     // A hardware scanner types straight in here and presses Enter.
@@ -115,16 +115,16 @@ export function openScanner({
 
   async function start() {
     if (!cameraScanSupported()) {
-      showStageMessage('barcode', 'This browser can’t use the camera to scan.',
-        'A USB or Bluetooth scanner works anywhere in the app, or type the code below.');
+      showStageMessage('barcode', t("scanner.thisBrowserCantUseTheCameraTo"),
+        t("scanner.aUsbOrBluetoothScannerWorksAnywhere"));
       manual.focus();
       return;
     }
     // Permission can sit unanswered for a while; say what's happening
     // instead of showing an empty box.
     const waiting = el('div.scan-fallback', { html: icon('barcode', 26) },
-      el('p', {}, 'Starting the camera…'),
-      el('p.small.muted', {}, 'Allow camera access when your browser asks.')
+      el('p', {}, t("scanner.startingTheCamera")),
+      el('p.small.muted', {}, t("scanner.allowCameraAccessWhenYourBrowserAsks"))
     );
     stage.append(waiting);
     try {
@@ -147,8 +147,8 @@ export function openScanner({
       if (closed) return;
       console.error(err);
       showStageMessage('circleAlert',
-        err?.name === 'NotAllowedError' ? 'Camera access was blocked.' : 'The camera isn’t available.',
-        'Type the code below, or use a USB or Bluetooth scanner.');
+        err?.name === 'NotAllowedError' ? t("scanner.cameraAccessWasBlocked") : t("scanner.theCameraIsntAvailable"),
+        t("scanner.typeTheCodeBelowOrUseA"));
       manual.focus();
     }
   }
@@ -187,7 +187,7 @@ export function openScanner({
     const keepOpen = await onCode?.(value);
     if (closed) return;
     if (continuous || keepOpen === false) {
-      status.textContent = continuous ? `Scanned ${value}. Ready for the next one.` : hint;
+      status.textContent = continuous ? t("scanner.scannedReadyForTheNextOne", { code: value }) : hint;
       resume();
     } else {
       close();
@@ -218,10 +218,10 @@ export function openScanner({
     stage,
     status,
     el('div.field', { style: { marginTop: '12px' } },
-      el('label', { htmlFor: 'scan-manual' }, 'Or enter the code'),
+      el('label', { htmlFor: 'scan-manual' }, t("scanner.orEnterTheCode")),
       el('div.row', {},
         Object.assign(manual, { id: 'scan-manual' }),
-        el('button.btn.btn-secondary', { type: 'button', onclick: submitManual }, 'Look up')
+        el('button.btn.btn-secondary', { type: 'button', onclick: submitManual }, t("scanner.lookUp"))
       )
     )
   );

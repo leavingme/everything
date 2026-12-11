@@ -42,7 +42,7 @@ function renderInto(root, state, render) {
     root.append(el('div.card', {}, el('div.empty', {},
       el('div.empty-icon', { html: icon('pin', 26) }),
       el('h3', {}, t("ui.no_locations_yet")),
-      el('p', {}, 'Create warehouses, rooms, shelves, or bins, then assign products to them.'),
+      el('p', {}, t("locations.createWarehousesRoomsShelvesOrBinsThen")),
       el('button.btn.btn-primary', { onclick: () => openLocationForm() }, t("ui.add_location"))
     )));
     return;
@@ -112,9 +112,9 @@ function renderReplenish(root, state, render, allRows) {
       el('h2.section-title', { id: 'replenish' }, t("ui.replenish")),
       el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('move', 26) }),
-        el('h3', {}, 'No minimums set yet'),
-        el('p', {}, 'Give a product a minimum for a place (on its edit sheet, under “Minimums per location”) '
-          + 'and anything below it shows up here with a suggested transfer.')
+        el('h3', {}, t("locations.noMinimumsSetYet")),
+        el('p', {}, t("locations.giveAProductAMinimumForA")
+          + t("locations.andAnythingBelowItShowsUpHere"))
       ))
     );
     return;
@@ -124,7 +124,7 @@ function renderReplenish(root, state, render, allRows) {
   const currency = store.settings.currency;
 
   const filter = el('select.select', {
-    'aria-label': 'Filter the replenish list by location',
+    'aria-label': t("locations.filterTheReplenishListByLocation"),
     onchange: () => {
       state.locationId = filter.value === '*' ? null : bucketKey(filter.value);
       render();
@@ -145,7 +145,7 @@ function renderReplenish(root, state, render, allRows) {
     disabled: !movable.length,
     html: icon('move', 15, 2),
     onclick: () => applyMoves(movable),
-  }, ` Move ${movable.length ? formatQty(movable.length) : ''} ${movable.length === 1 ? 'line' : 'lines'}`);
+  }, t(movable.length === 1 ? 'locations.move_one' : 'locations.move_other', { count: movable.length ? formatQty(movable.length) : '' }));
 
   root.append(
     el('h2.section-title', { id: 'replenish' }, t("ui.replenish"),
@@ -156,20 +156,20 @@ function renderReplenish(root, state, render, allRows) {
     !rows.length
       ? el('div.card', {}, el('div.empty', {},
         el('div.empty-icon', { html: icon('check', 26) }),
-        el('h3', {}, 'Every place has what it should'),
+        el('h3', {}, t("locations.everyPlaceHasWhatItShould")),
         el('p', {}, state.locationId === null
-          ? 'Nothing anywhere is below its minimum.'
-          : 'Nothing here is below its minimum.')
+          ? t("locations.nothingAnywhereIsBelowItsMinimum")
+          : t("locations.nothingHereIsBelowItsMinimum"))
       ))
       : el('div.card', {},
         el('div.report-head', {},
           el('div', {},
             el('h3.report-title', {},
-              `${formatQty(totals.rows)} ${totals.rows === 1 ? 'place' : 'places'} short`),
+              t(totals.rows === 1 ? 'locations.short_one' : 'locations.short_other', { count: formatQty(totals.rows) })),
             el('p.small.muted', {}, [
-              totals.units ? `${formatQty(totals.units)} ${unitLabel(EACH, totals.units)} to make up` : null,
-              `${formatMoney(totals.value, currency)} at cost`,
-              totals.buyRows ? `${totals.buyRows} need buying, not moving` : null,
+              totals.units ? t("locations.toMakeUp", { quantity: formatQty(totals.units), unit: unitLabel(EACH, totals.units) }) : null,
+              t("locations.atCost", { value: formatMoney(totals.value, currency) }),
+              totals.buyRows ? t("locations.needBuyingNotMoving", { count: totals.buyRows }) : null,
             ].filter(Boolean).join(' · '))
           ),
           moveAll
@@ -182,7 +182,7 @@ function renderReplenish(root, state, render, allRows) {
 function replenishRow(row) {
   const p = row.product;
   const from = row.moves
-    .map((m) => `${formatQtyIn(m.qty, p.unit)} from ${store.locationName(m.from)}`)
+    .map((m) => t("locations.from", { quantity: formatQtyIn(m.qty, p.unit), location: store.locationDisplayName(m.from) }))
     .join(' + ');
 
   return el('div.item-row.row-stacks.replenish-row', {},
@@ -190,9 +190,9 @@ function replenishRow(row) {
     el('div.grow', {},
       el('a.cell-link', { href: productHref(p.id) }, el('div.title', {}, p.name)),
       el('div.cell-sub', {}, [
-        `${formatQtyIn(row.need, p.unit)} ${unitLabel(p.unit, row.need)} short at ${store.locationName(row.locationId)}`,
+        t("locations.shortAt", { quantity: formatQtyIn(row.need, p.unit), unit: unitLabel(p.unit, row.need), location: store.locationDisplayName(row.locationId) }),
         from || null,
-        row.buy > 0 ? `${formatQtyIn(row.buy, p.unit)} nowhere in stock` : null,
+        row.buy > 0 ? t("locations.nowhereInStock", { quantity: formatQtyIn(row.buy, p.unit) }) : null,
       ].filter(Boolean).join(' · '))
     ),
     // A shortfall nothing can cover is a purchase, and Reorder is where
@@ -203,18 +203,18 @@ function replenishRow(row) {
         html: icon('move', 15, 2),
         onclick: () => applyMoves([row]),
       }, " " + t("stock.transfer"))
-      : el('a.btn.btn-secondary', { href: '#/reorder', html: icon('cart', 15, 2) }, ' Buy it'),
+      : el('a.btn.btn-secondary', { href: '#/reorder', html: icon('cart', 15, 2) }, t("locations.buyIt")),
     el('button.icon-btn', {
       type: 'button',
       html: icon('pencil', 16),
-      'aria-label': `Edit ${p.name}`,
-      title: 'Edit the product and its minimums',
+      'aria-label': t("locations.edit", { name: p.name }),
+      title: t("locations.editTheProductAndItsMinimums"),
       onclick: () => openProductForm(p),
     }),
     el('button.icon-btn', {
       type: 'button',
       html: icon('packagePlus', 16),
-      'aria-label': `Adjust stock of ${p.name}`,
+      'aria-label': t("locations.adjustStockOf", { name: p.name }),
       title: t("ui.adjust_stock"),
       onclick: () => openStockForm(p.id),
     })
@@ -225,13 +225,13 @@ function replenishRow(row) {
 async function applyMoves(rows) {
   const moves = rows.flatMap(rowMoves);
   if (!moves.length) {
-    toast('Nothing left to move', { icon: 'info' });
+    toast(t("locations.nothingLeftToMove"), { icon: 'info' });
     return;
   }
   try {
-    const token = await store.transferMany(moves, { note: 'Replenishment' });
+    const token = await store.transferMany(moves, { note: t("locations.replenishment") });
     if (!token) {
-      toast('Nothing left to move. That stock has already gone', { icon: 'info' });
+      toast(t("locations.nothingLeftToMoveThatStockHas"), { icon: 'info' });
       return;
     }
     toast(t(token.count === 1 ? 'stocktransfer.done_one' : 'stocktransfer.done_other', { count: token.count }), {
@@ -262,24 +262,24 @@ function card({ icon: ic, accent = false, title, sub, totals, short = 0, onShort
       onEdit && el('div.actions', {},
         el('button.icon-btn', {
           html: icon('pencil', 16),
-          'aria-label': `Edit ${title}`,
+          'aria-label': t("locations.edit", { name: title }),
           onclick: onEdit,
         })
       )
     ),
     el('div.entity-stats', {},
-      el('span', {}, el('strong', {}, formatQty(totals.products)), ` product${totals.products === 1 ? '' : 's'}`),
+      el('span', {}, el('strong', {}, formatQty(totals.products)), t(totals.products === 1 ? 'locations.product_one' : 'locations.product_other')),
       el('span', {}, el('strong', {}, formatQty(totals.units)), ` ${unitLabel(EACH, totals.units)}`),
       totals.measured ? el('span', {}, el('strong', {}, formatQty(totals.measured)), ' measured') : null,
-      el('span', {}, el('strong', {}, formatMoney(totals.value, store.settings.currency)), ' at cost')
+      el('span', {}, el('strong', {}, formatMoney(totals.value, store.settings.currency)), t("locations.atCost2"))
     ),
     // What this place is missing, as a way into the list that fixes it.
     short
       ? el('button.entity-link.warn-link', { type: 'button', onclick: onShort },
         el('span', { html: icon('alert', 15) }),
-        ` ${formatQty(short)} below minimum`)
+        t("locations.belowMinimum", { count: formatQty(short) }))
       : null,
     totals.products ? el('a.entity-link', { href: `#/products?location=${encodeURIComponent(locationId)}` },
-      'See what’s here', el('span', { html: icon('chevR', 15) })) : null
+      t("locations.seeWhatsHere"), el('span', { html: icon('chevR', 15) })) : null
   );
 }

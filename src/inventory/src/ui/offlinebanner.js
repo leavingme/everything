@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
@@ -11,7 +12,7 @@ export function setupOfflineBanner() {
      to screen readers, which changes what saving actually means. */
   const message = el('span');
   const banner = el('div.offline-banner', { role: 'status', hidden: true, html: icon('wifiOff', 15, 2) }, message);
-  const retry = el('button', { type: 'button', onclick: () => flushQueue().catch(() => {}) }, 'Retry sync');
+  const retry = el('button', { type: 'button', onclick: () => flushQueue().catch(() => {}) }, t("offlinebanner.retrySync"));
   banner.append(retry);
   document.body.append(banner);
 
@@ -19,11 +20,11 @@ export function setupOfflineBanner() {
     const pending = pendingWrites();
     if (!navigator.onLine) {
       return pending
-        ? ` You’re offline. ${pending} change${pending === 1 ? '' : 's'} saved here, syncing when you reconnect`
-        : ' You’re offline. Changes are saved on this device and sync when you reconnect';
+        ? t(pending === 1 ? 'offlinebanner.youreOfflineChangeSavedHereSyncingWhen_one' : 'offlinebanner.youreOfflineChangeSavedHereSyncingWhen_other', { count: pending })
+        : t("offlinebanner.youreOfflineChangesAreSavedOnThis");
     }
-    if (pending && lastSyncError()) return ` ${pending} change${pending === 1 ? '' : 's'} could not sync. Changes are kept on this device; retry or export a backup from Settings.`;
-    return pending ? ` Syncing ${pending} change${pending === 1 ? '' : 's'}…` : null;
+    if (pending && lastSyncError()) return t(pending === 1 ? 'offlinebanner.changeCouldNotSyncChangesAreKept_one' : 'offlinebanner.changeCouldNotSyncChangesAreKept_other', { count: pending });
+    return pending ? t(pending === 1 ? 'offlinebanner.syncingChange_one' : 'offlinebanner.syncingChange_other', { count: pending }) : null;
   };
 
   const update = () => {
@@ -40,7 +41,7 @@ export function setupOfflineBanner() {
   syncEvents.addEventListener('error', update);
   const flushed = () => {
     update();
-    toast('All changes synced', { icon: 'cloud' });
+    toast(t("offlinebanner.allChangesSynced"), { icon: 'cloud' });
   };
   syncEvents.addEventListener('flushed', flushed);
   update();

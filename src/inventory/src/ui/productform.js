@@ -27,7 +27,7 @@ import {
 } from '../lib/kits.js';
 import {
   stockEntries, stockAt, minMap, minAt, shortfallAt, binMap, binAt,
-  UNASSIGNED, UNASSIGNED_LABEL,
+  UNASSIGNED,
 } from '../lib/stock.js';
 import { photosSupported, downscale, savePhoto, photoURL, deletePhoto } from '../lib/photos.js';
 import { formatMoney, round2 } from '../lib/util.js';
@@ -50,34 +50,34 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   let fieldN = 0;
 
   const f = {
-    name: el('input.input', { required: true, maxLength: 120, value: seed.name || '', placeholder: 'e.g. Wireless Mouse M310' }),
+    name: el('input.input', { required: true, maxLength: 120, value: seed.name || '', placeholder: t("productform.egWirelessMouseM310") }),
     brand: el('input.input', { maxLength: 60, value: seed.brand || '' }),
     englishName: el('input.input', { maxLength: 120, value: seed.englishName || '' }),
     specification: el('input.input', { maxLength: 80, value: seed.specification || '' }),
-    sku: el('input.input', { ...CODE_FIELD, maxLength: 60, value: seed.sku || '', placeholder: 'e.g. WM-M310' }),
+    sku: el('input.input', { ...CODE_FIELD, maxLength: 60, value: seed.sku || '', placeholder: t("productform.egWmm310") }),
     barcode: el('input.input', {
       ...CODE_FIELD,
       maxLength: 60, value: seed.barcode || '', placeholder: t("ui.scan_or_type"),
       inputmode: 'numeric', autocomplete: 'off',
     }),
-    category: el('input.input', { maxLength: 60, value: seed.category || '', placeholder: 'e.g. Peripherals', list: catListId }),
+    category: el('input.input', { maxLength: 60, value: seed.category || '', placeholder: t("productform.egPeripherals"), list: catListId }),
     unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: normalizeUnit(seed.unit), list: unitListId, placeholder: 'each' }),
     quantity: el('input.input', { type: 'number', min: 0, step: 1, inputmode: 'numeric', value: product ? undefined : '0' }),
     cost: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.cost ?? '', placeholder: '0.00' }),
     price: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.price ?? '', placeholder: t("ui.optional") }),
     lowStock: el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: seed.lowStock ?? '', placeholder: `Default (${store.settings.defaultLowStock})`,
+      value: seed.lowStock ?? '', placeholder: t("productform.default", { threshold: store.settings.defaultLowStock }),
     }),
     reorderQty: el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: seed.reorderQty ?? '', placeholder: 'Suggested automatically',
+      value: seed.reorderQty ?? '', placeholder: t("productform.suggestedAutomatically"),
     }),
     packSize: el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: packSizeOf(seed) || '', placeholder: 'e.g. 24',
+      value: packSizeOf(seed) || '', placeholder: t("productform.eg24"),
     }),
-    packName: el('input.input', { maxLength: 20, value: seed.packName || '', placeholder: 'case' }),
+    packName: el('input.input', { maxLength: 20, value: seed.packName || '', placeholder: t("productform.case") }),
     // What ticking the box actually changes lives in the hint below it;
     // the label alone doesn't say, so the box points at the explanation.
     trackExpiry: el('input', {
@@ -111,8 +111,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       input.inputMode = count ? 'numeric' : 'decimal';
     }
     packHint.textContent = packSizeOf({ packSize: f.packSize.valueAsNumber, unit })
-      ? `One ${f.packName.value.trim() || 'pack'} holds ${f.packSize.value} ${unitLabel(unit, f.packSize.valueAsNumber)}.`
-      : `Optional. Set it to receive whole ${packLabel({ packName: f.packName.value }, 2)} instead of single ${unitLabel(unit, 2)}.`;
+      ? t("productform.oneHolds", { pack: f.packName.value.trim() || 'pack', quantity: f.packSize.value, unit: unitLabel(unit, f.packSize.valueAsNumber) })
+      : t("productform.optionalSetItToReceiveWholeInstead", { pack: packLabel({ packName: f.packName.value }, 2), unit: unitLabel(unit, 2) });
     // The suggestion is arithmetic over the unit and the pack size, so
     // it follows both as they're typed.
     syncSuggestion();
@@ -147,13 +147,13 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     lowSuggest.hidden = suggestion === null;
     if (suggestion === null) return;
     const restock = restockDays(leadTimeDays, safetyDays);
-    const because = `${rateLabel(perDay, unit)} over the last ${demand.days} days`
-      + `, ${restock} day${restock === 1 ? '' : 's'} to restock`
-      + `${leadTimeDays ? ` (${leadTimeDays}-day lead time + ${safetyDays} safety)` : ' with no supplier lead time on file'}`;
+    const because = t("productform.overTheLastDays", { rate: rateLabel(perDay, unit), days: demand.days })
+      + t(restock === 1 ? 'productform.dayToRestock_one' : 'productform.dayToRestock_other', { days: restock })
+      + `${leadTimeDays ? t("productform.dayLeadTimeSafety", { lead: leadTimeDays, safety: safetyDays }) : t("productform.withNoSupplierLeadTimeOnFile")}`;
     const shown = formatQtyIn(suggestion, unit);
     const held = f.lowStock.value.trim() === '' ? null : roundQty(f.lowStock.valueAsNumber, unit);
     if (held === suggestion) {
-      append(lowSuggest, [`Matches demand: ${because}.`]);
+      append(lowSuggest, [t("productform.matchesDemand", { details: because })]);
       return;
     }
     append(lowSuggest, [
@@ -167,7 +167,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
           // suggestion is accepted by saving, like anything else here.
           f.lowStock.focus();
         },
-      }, `Suggest ${shown}`),
+      }, t("productform.suggest", { quantity: shown })),
       `: ${because}.`,
     ]);
   }
@@ -185,7 +185,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     if (!rate) return null;
     const cover = coverDays(product, perDay);
     return el('p.hint', { style: { marginTop: '-2px' } },
-      `Sells ${rate}: ${coverLabel(cover)} at that rate.`);
+      t("productform.sellsAtThatRate", { rate: rate, cover: coverLabel(cover) }));
   }
 
   fillSelect(f.location, store.locations, seed.locationId, t("ui.no_location"));
@@ -223,15 +223,15 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     if (!family) {
       // Standalone: offer the conversion, and say what it costs (nothing).
       return el('div.field', {},
-        el('label', {}, 'Variants'),
+        el('label', {}, t("productform.variants")),
         el('button.btn.btn-secondary.btn-block', {
           type: 'button',
           html: icon('boxes', 16, 2),
           onclick: () => leaveFor(() => openMakeFamilyForm(product, { onSaved })),
-        }, ' Make this a family'),
+        }, t("productform.makeThisAFamily")),
         el('p.hint', {},
-          'For a product you keep in sizes or colours: this one becomes the first variant, '
-          + 'keeping its stock and history, and the details they share move to the family.')
+          t("productform.forAProductYouKeepInSizes")
+          + t("productform.keepingItsStockAndHistoryAndThe"))
       );
     }
     const rows = family.axes.map((axis) => {
@@ -246,21 +246,21 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     });
     const siblings = store.variantsOf(family.id).filter((p) => p.id !== product.id);
     return el('div.field', {},
-      el('label', {}, `Variant of ${family.name}`),
+      el('label', {}, t("productform.variantOf", { name: family.name })),
       el('div.field-grid', {}, rows),
       el('p.hint', {},
-        `Its category, unit, supplier, price and threshold come from the family`,
-        siblings.length ? ` it shares with ${siblings.length} other variant${siblings.length === 1 ? '' : 's'}` : '',
+        t("productform.itsCategoryUnitSupplierPriceAndThreshold"),
+        siblings.length ? t(siblings.length === 1 ? 'productform.itSharesWithOtherVariant_one' : 'productform.itSharesWithOtherVariant_other', { count: siblings.length }) : '',
         '.'),
       el('div.form-actions', {},
         el('button.btn.btn-secondary', {
           type: 'button', html: icon('boxes', 16, 2),
           onclick: () => leaveFor(() => openFamilyForm(family, { onSaved })),
-        }, ' Edit the family'),
+        }, t("productform.editTheFamily")),
         el('button.btn.btn-secondary', {
           type: 'button', html: icon('plus', 16, 2.2),
           onclick: () => leaveFor(() => openVariantForm(family, { onSaved })),
-        }, ' Add variant')
+        }, t("productform.addVariant"))
       )
     );
   }
@@ -295,10 +295,10 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   function addKitRow(seedRow = null) {
     const row = {};
     row.product = el('select.select', {
-      'aria-label': 'Component',
+      'aria-label': t("productform.component"),
       onchange: syncKit,
     },
-      el('option', { value: '' }, 'Pick a product'),
+      el('option', { value: '' }, t("productform.pickAProduct")),
       partOptions().map((x) => el('option', {
         value: x.id, selected: seedRow?.productId === x.id,
       }, `${x.name}${x.sku ? `: ${x.sku}` : ''}`))
@@ -306,8 +306,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     row.qty = el('input.input.kit-qty', {
       type: 'number', min: 0, step: 'any', inputmode: 'decimal',
       value: seedRow?.qty ?? 1,
-      placeholder: 'How many',
-      'aria-label': 'How many of this component one kit takes',
+      placeholder: t("buildform.howMany"),
+      'aria-label': t("productform.howManyOfThisComponentOneKit"),
       oninput: syncKit,
     });
     row.node = el('div.source-row', {},
@@ -317,7 +317,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         el('button.icon-btn', {
           type: 'button',
           html: icon('x', 16),
-          'aria-label': 'Remove this component',
+          'aria-label': t("productform.removeThisComponent"),
           onclick: () => {
             const at = kitRows.indexOf(row);
             if (at >= 0) kitRows.splice(at, 1);
@@ -339,8 +339,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       .map((r) => ({ productId: r.product.value, qty: r.qty.value.trim() === '' ? 0 : r.qty.valueAsNumber }));
   }
 
-  const kitSeg = el('div.segmented', { role: 'group', 'aria-label': 'Kit' },
-    [{ key: '', label: 'Not a kit' }, ...KIT_MODES].map((m) => el('button', {
+  const kitSeg = el('div.segmented', { role: 'group', 'aria-label': t("productform.kit") },
+    [{ key: '', label: t("productform.notAKit") }, ...KIT_MODES].map((m) => el('button', {
       type: 'button',
       dataset: { mode: m.key },
       'aria-pressed': String(kitModeValue === m.key),
@@ -361,7 +361,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     html: icon('plus', 15, 2.2),
     style: { marginTop: '8px' },
     onclick: () => { addKitRow().product.focus(); syncKit(); },
-  }, ' Add a component');
+  }, t("productform.addAComponent"));
 
   /** What the recipe means: what it can make, and what it costs. */
   function syncKit() {
@@ -371,8 +371,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     addPartBtn.hidden = !on;
     if (!on) {
       kitHint.textContent = usedBy.length
-        ? `A component of ${usedBy.map((x) => x.name).join(', ')}. Kits can only be one level deep, so this can’t be a kit itself.`
-        : 'For a product made of others: a breakfast set, an assembled kit, a three-pack.';
+        ? t("productform.aComponentOfKitsCanOnlyBe", { names: usedBy.map((x) => x.name).join(', ') })
+        : t("productform.forAProductMadeOfOthersA");
       return;
     }
     const draft = { id: product?.id, unit: normalizeUnit(f.unit.value), kit: kitModeValue, components: list };
@@ -381,17 +381,17 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     const limit = limitingComponent(draft, store.products);
     const leaving = stockLeavingAsKit();
     kitHint.textContent = !list.length
-      ? 'Add at least one component to define what the kit is made of.'
+      ? t("productform.addAtLeastOneComponentToDefine")
       : [
         kitModeValue === 'build'
-          ? `Components on hand allow ${can} to be built`
-          : `Components on hand allow ${can} to be sold`,
-        limit?.product ? `${limit.product.name} runs out first` : null,
-        cost ? `${formatMoney(cost, store.settings.currency)} of components each` : null,
-        kitModeValue === 'sell' ? 'It holds no stock of its own; selling one takes its components out' : null,
+          ? t("productform.componentsOnHandAllowToBeBuilt", { count: can })
+          : t("productform.componentsOnHandAllowToBeSold", { count: can }),
+        limit?.product ? t("productform.runsOutFirst", { component: limit.product.name }) : null,
+        cost ? t("productform.ofComponentsEach", { cost: formatMoney(cost, store.settings.currency) }) : null,
+        kitModeValue === 'sell' ? t("productform.itHoldsNoStockOfItsOwn") : null,
         // What saving does to the stock already here — said next to the
         // choice that does it, not discovered in the history afterwards.
-        leaving ? `Its ${qtyWithUnit(leaving, product.unit)} on hand leave stock when you save` : null,
+        leaving ? t("productform.itsOnHandLeaveStockWhenYou", { quantity: qtyWithUnit(leaving, product.unit) }) : null,
       ].filter(Boolean).join(' · ');
   }
 
@@ -411,13 +411,13 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       // One level deep: say why the option isn't here rather than
       // offering something that would be refused on save.
       return el('details.disclosure', {},
-        el('summary', {}, 'Made of'),
+        el('summary', {}, t("productform.madeOf")),
         kitHint
       );
     }
     for (const row of componentList(seed)) addKitRow(row);
     return el('details.disclosure', { open: !!kitModeValue },
-      el('summary', {}, 'Made of other products'),
+      el('summary', {}, t("productform.madeOfOtherProducts")),
       el('div.field', {}, kitSeg),
       kitList,
       addPartBtn,
@@ -441,48 +441,48 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       'aria-label': t("ui.supplier"),
       onchange: () => { syncSources(); syncSuggestion(); },
     },
-      el('option', { value: '' }, 'Pick a supplier'),
+      el('option', { value: '' }, t("productform.pickASupplier")),
       store.suppliers.map((sup) => el('option', {
         value: sup.id, selected: seedSource?.supplierId === sup.id,
       }, sup.name))
     );
     row.code = el('input.input', {
       ...CODE_FIELD, maxLength: 60, value: seedSource?.code || '',
-      placeholder: 'Their code', 'aria-label': 'The supplier’s own code for this product',
+      placeholder: t("suppliers.supplierCode"), 'aria-label': t("productform.theSuppliersOwnCodeForThisProduct"),
     });
     row.price = el('input.input', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
       value: seedSource?.price ?? '', placeholder: t("ui.price"),
-      'aria-label': 'Price per unit from this supplier',
+      'aria-label': t("productform.pricePerUnitFromThisSupplier"),
       oninput: syncSources,
     });
     row.lead = el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: seedSource?.leadTimeDays ?? '', placeholder: 'Days',
-      'aria-label': 'Lead time in days from this supplier',
+      value: seedSource?.leadTimeDays ?? '', placeholder: t("productform.days"),
+      'aria-label': t("productform.leadTimeInDaysFromThisSupplier"),
     });
     row.pack = el('input.input', {
       type: 'number', min: 0, step: 1, inputmode: 'numeric',
-      value: seedSource?.packSize || '', placeholder: 'Pack',
-      'aria-label': 'Units per pack from this supplier',
+      value: seedSource?.packSize || '', placeholder: t("productform.pack"),
+      'aria-label': t("productform.unitsPerPackFromThisSupplier"),
     });
     row.preferred = el('input', {
       type: 'radio',
       name: `${ns}-preferred`,
       checked: !!seedSource?.preferred,
-      'aria-label': 'Buy from this one by default',
+      'aria-label': t("productform.buyFromThisOneByDefault"),
       onchange: syncSources,
     });
     row.note = el('span.small.muted.source-note');
     row.node = el('div.source-row', {},
       el('div.source-row-top', {},
         el('div.select-wrap.grow', {}, row.supplier),
-        el('label.check-row.source-preferred', { title: 'Buy from this one by default' },
-          row.preferred, el('span.small', {}, 'Default')),
+        el('label.check-row.source-preferred', { title: t("productform.buyFromThisOneByDefault") },
+          row.preferred, el('span.small', {}, t("productform.default2"))),
         el('button.icon-btn', {
           type: 'button',
           html: icon('x', 16),
-          'aria-label': 'Remove this supplier',
+          'aria-label': t("productform.removeThisSupplier"),
           onclick: () => {
             const at = sourceRows.indexOf(row);
             if (at >= 0) sourceRows.splice(at, 1);
@@ -541,11 +541,11 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       const behind = value === null || best === null ? 0 : round2(value - best);
       row.note.textContent = value === null || priced.length < 2
         ? ''
-        : (behind > 0 ? `${formatMoney(behind, currency)} more than the cheapest` : 'Cheapest on file');
+        : (behind > 0 ? t("productform.moreThanTheCheapest", { amount: formatMoney(behind, currency) }) : t("productform.cheapestOnFile"));
     }
     sourceHint.textContent = stated.length > 1
-      ? 'Reorder groups by the default; a line can be switched to another supplier before the sheet is made.'
-      : 'Add the places you buy this from, with their codes, prices, and lead times.';
+      ? t("productform.reorderGroupsByTheDefaultALine")
+      : t("productform.addThePlacesYouBuyThisFrom");
     // The single supplier picker and this list are the same fact; keep
     // the picker showing whichever source is the default.
     const preferred = stated.find((x) => x.preferred) || stated[0];
@@ -561,21 +561,21 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       syncSources();
       row.supplier.focus();
     },
-  }, ' Add a supplier');
+  }, t("productform.addASupplier"));
 
   function sourcesField() {
     if (!store.suppliers.length) return null;
     const seeded = sourcesOf(seed).filter((x) => !x.derived || x.supplierId);
     for (const source of seeded) addSourceRow(source);
     return el('details.disclosure', { open: seeded.length > 1 },
-      el('summary', {}, 'Suppliers and prices'),
+      el('summary', {}, t("productform.suppliersAndPrices")),
       // The four boxes on each row are the same four every time, and
       // their placeholders disappear the moment they're filled in.
       el('div.source-row-fields.source-legend', { 'aria-hidden': 'true' },
-        el('span', {}, 'Their code'),
-        el('span', {}, `Price per ${unitLabel(normalizeUnit(seed.unit), 1)}`),
+        el('span', {}, t("suppliers.supplierCode")),
+        el('span', {}, t("productform.pricePer", { unit: unitLabel(normalizeUnit(seed.unit), 1) })),
         el('span', {}, t("ui.units_per_pack")),
-        el('span', {}, 'Lead days')
+        el('span', {}, t("productform.leadDays"))
       ),
       sourceList,
       addSourceBtn,
@@ -601,7 +601,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     const places = [
       ...store.locations.map((l) => ({ id: l.id, name: l.name })),
       ...(stockAt(seed, UNASSIGNED) > 0 || minAt(seed, UNASSIGNED) > 0 || binAt(seed, UNASSIGNED)
-        ? [{ id: UNASSIGNED, name: UNASSIGNED_LABEL }]
+        ? [{ id: UNASSIGNED, name: t('stock.locationUnassigned') }]
         : []),
     ];
     if (!places.length) return null;
@@ -610,15 +610,15 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         ...CODE_FIELD,
         maxLength: 24,
         value: bins[l.id] ?? '',
-        placeholder: 'e.g. A3-12',
-        'aria-label': `Bin code at ${l.name}`,
+        placeholder: t("productform.egA312"),
+        'aria-label': t("productform.binCodeAt", { location: l.name }),
       });
       binInputs.set(l.id, bin);
       const input = el('input.input', {
         type: 'number', min: 0, step: 1, inputmode: 'numeric',
         value: held[l.id] ?? '',
-        placeholder: 'No minimum',
-        'aria-label': `Minimum at ${l.name}`,
+        placeholder: t("productform.noMinimum"),
+        'aria-label': t("productform.minimumAt", { location: l.name }),
         oninput: syncMinHints,
       });
       minInputs.set(l.id, input);
@@ -640,8 +640,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       ),
       el('div.min-list', {}, rows),
       el('p.hint', {},
-        'A bin code says where it sits in that place. The count sheet can be ordered by it, and labels can print it. '
-        + 'Below its minimum, a place shows up on the replenish list with a suggested transfer from wherever the stock actually sits.')
+        t("productform.aBinCodeSaysWhereItSits")
+        + t("productform.belowItsMinimumAPlaceShowsUp"))
     );
   }
   const minHints = new Map();
@@ -665,7 +665,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       if (!hint) continue;
       const wanted = input.value.trim() === '' ? 0 : Math.max(0, roundQty(input.valueAsNumber, unit));
       const held = stockAt(product, locationId);
-      hint.textContent = wanted && held < wanted ? `${formatQtyIn(wanted - held, unit)} short` : '';
+      hint.textContent = wanted && held < wanted ? t("productform.short", { quantity: formatQtyIn(wanted - held, unit) }) : '';
     }
   }
 
@@ -702,7 +702,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       photoFile.value = '';
       if (!file) return;
       if (!file.type.startsWith('image/')) {
-        toast('That file isn’t an image', { icon: 'circleAlert' });
+        toast(t("productform.thatFileIsntAnImage"), { icon: 'circleAlert' });
         return;
       }
       // A phone photo can take a moment to re-encode; remember the run
@@ -733,7 +733,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     type: 'button',
     html: icon('camera', 15, 2),
     onclick: () => photoFile.click(),
-  }, ' Add photo');
+  }, t("productform.addPhoto"));
 
   /* Only URLs this form created may be revoked on replace/close. The URL
      of an existing photo is photos.js's shared cache entry — every
@@ -750,7 +750,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       photoPreview.classList.remove('has-photo');
     }
     photoRemove.hidden = !url;
-    photoPick.lastChild.textContent = url ? ' Replace' : ' Add photo';
+    photoPick.lastChild.textContent = url ? t("productform.replace") : t("productform.addPhoto");
   }
   showPreview(null);
   if (product?.imagePath) photoURL(product).then((url) => { if (!photoBlob && !photoCleared && url) showPreview(url); });
@@ -776,7 +776,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     clear(skuErr);
     if (clash.archived) {
       append(skuErr, [
-        `"${clash.name}" is archived and still uses this SKU. `,
+        t("productform.isArchivedAndStillUsesThisSku", { name: clash.name }),
         el('button.link-btn', {
           type: 'button',
           // Swaps this sheet for the archived product's, so it leaves
@@ -819,8 +819,8 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   }
 
   const clashMessage = ({ owner, ownsAsBarcode }) => (ownsAsBarcode
-    ? `"${owner.name}" already uses this barcode.`
-    : `"${owner.name}" uses this as its SKU, and a scan matches either. This would hide it.`);
+    ? t("productform.alreadyUsesThisBarcode", { name: owner.name })
+    : t("productform.usesThisAsItsSkuAndA", { name: owner.name }));
 
   /** Show (or clear) the barcode field's clash state. */
   function showCodeClash(clash) {
@@ -859,10 +859,10 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       const leaving = stockLeavingAsKit();
       if (leaving) {
         const ok = await confirmDialog({
-          title: 'Take its stock off the books?',
-          message: `"${product.name}" holds ${qtyWithUnit(leaving, product.unit)}. Sold as a kit, it holds no stock of its own. Instead, `
-            + 'its availability comes from its components, so saving records a recount to zero in the history.',
-          confirmLabel: 'Save and write off',
+          title: t("productform.takeItsStockOffTheBooks"),
+          message: t("productform.holdsSoldAsAKitItHolds", { name: product.name, quantity: qtyWithUnit(leaving, product.unit) })
+            + t("productform.itsAvailabilityComesFromItsComponentsSo"),
+          confirmLabel: t("productform.saveAndWriteOff"),
           danger: false,
         });
         if (!ok) return;
@@ -933,7 +933,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     field(t("ui.name"), f.name, {
       error: nameErr,
       required: true,
-      hint: family ? 'Named by its family and the axis values below; change those to change it.' : null,
+      hint: family ? t("productform.namedByItsFamilyAndTheAxis") : null,
     }),
     el('div.field-grid', {},
       field('SKU', f.sku, { error: skuErr, hint: t("ui.used_to_match_rows_on_csv_import") }),
@@ -1019,12 +1019,12 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
             // SKU and barcode identify one product each, so the copy starts
             // without them rather than opening pre-filled with a clash.
             prefill: {
-              ...product, name: `${product.name} copy`,
+              ...product, name: t("product.copy", { name: product.name }),
               sku: '', barcode: '', quantity: 0, archived: false,
             },
           });
         }),
-      }, ' Duplicate'),
+      }, t("productform.duplicate")),
       el('button.btn.btn-secondary', {
         type: 'button',
         html: icon(isArchived ? 'archiveRestore' : 'archive', 16, 2),
@@ -1107,10 +1107,10 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
           const min = minAt(product, locationId);
           const bin = binAt(product, locationId);
           return el('div', {},
-            el('span.grow', {}, store.locationName(locationId),
+            el('span.grow', {}, store.locationDisplayName(locationId),
               bin ? el('span.small.muted.mono', {}, ` · ${bin}`) : null,
-              min ? el('span.small.muted', {}, ` · min ${formatQtyIn(min, product.unit)}`) : null,
-              short ? el('span.small', { style: { color: 'var(--warn)' } }, ` · ${formatQtyIn(short, product.unit)} short`) : null),
+              min ? el('span.small.muted', {}, t("productform.min", { quantity: formatQtyIn(min, product.unit) })) : null,
+              short ? el('span.small', { style: { color: 'var(--warn)' } }, t("productform.short2", { quantity: formatQtyIn(short, product.unit) })) : null),
             el('strong', {}, `${formatQtyIn(qty, product.unit)} ${unitLabel(product.unit, qty)}`)
           );
         }),
@@ -1119,9 +1119,9 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         Object.entries(minMap(product))
           .filter(([locationId]) => !entries.some(([id]) => id === locationId))
           .map(([locationId, min]) => el('div', {},
-            el('span.grow', {}, store.locationName(locationId),
-              el('span.small.muted', {}, ` · min ${formatQtyIn(min, product.unit)}`),
-              el('span.small', { style: { color: 'var(--warn)' } }, ` · ${formatQtyIn(min, product.unit)} short`)),
+            el('span.grow', {}, store.locationDisplayName(locationId),
+              el('span.small.muted', {}, t("productform.min", { quantity: formatQtyIn(min, product.unit) })),
+              el('span.small', { style: { color: 'var(--warn)' } }, t("productform.short2", { quantity: formatQtyIn(min, product.unit) }))),
             el('strong', {}, `0 ${unitLabel(product.unit, 0)}`)
           )),
         el('div.stock-split-total', {},
@@ -1142,7 +1142,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     if (!isArchived) {
       const ok = await confirmDialog({
         title: t("ui.archive_product_question"),
-        message: `"${product.name}" leaves the products list, totals, and alerts, but keeps its details, threshold, SKU, and history. You can restore it anytime.`,
+        message: t("productform.leavesTheProductsListTotalsAndAlerts", { name: product.name }),
         confirmLabel: t("ui.archive"),
         danger: false,
       });
@@ -1170,7 +1170,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   async function deleteForever() {
     const ok = await confirmDialog({
       title: t("ui.delete_permanently_question"),
-      message: `"${product.name}" and its stock count are removed for good. You get a moment to undo it afterwards.`,
+      message: t("productform.andItsStockCountAreRemovedFor", { name: product.name }),
     });
     if (!ok) return;
     try {

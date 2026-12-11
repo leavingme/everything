@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Bulk edit sheet: change one or more fields across a selection.
  *
@@ -22,17 +23,17 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
   const count = ids.length;
   const wanted = new Set(ids);
   const products = store.products.filter((p) => wanted.has(p.id));
-  const label = `${count} product${count === 1 ? '' : 's'}`;
+  const label = t(count === 1 ? 'bulkform.product_one' : 'bulkform.product_other', { count: count });
 
-  const categorySelect = pick('Category', [
+  const categorySelect = pick(t("ui.category"), [
     ...categoriesOf(store.products).map((c) => ({ value: c, label: c })),
-    { value: NEW, label: 'New category…' },
-    { value: NONE, label: 'No category' },
+    { value: NEW, label: t("bulkform.newCategory") },
+    { value: NONE, label: t("bulkform.noCategory") },
   ]);
   const newCategory = el('input.input', {
     // The placeholder alone would be the accessible name — and it
     // disappears the moment the user types.
-    maxLength: 60, placeholder: 'New category name', 'aria-label': 'New category name',
+    maxLength: 60, placeholder: t("bulkform.newCategoryName"), 'aria-label': t("bulkform.newCategoryName"),
     hidden: true, style: { marginTop: '6px' },
   });
   categorySelect.addEventListener('change', () => {
@@ -40,21 +41,21 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
     if (!newCategory.hidden) newCategory.focus();
   });
 
-  const locationSelect = pick('Location', [
+  const locationSelect = pick(t("bulkform.location"), [
     ...store.locations.map((l) => ({ value: l.id, label: l.name })),
-    { value: NONE, label: 'No location' },
+    { value: NONE, label: t("bulkform.noLocation") },
   ]);
   locationSelect.setAttribute('aria-describedby', 'bulk-location-hint');
-  const supplierSelect = pick('Supplier', [
+  const supplierSelect = pick(t("ui.supplier"), [
     ...store.suppliers.map((s) => ({ value: s.id, label: s.name })),
-    { value: NONE, label: 'No supplier' },
+    { value: NONE, label: t("bulkform.noSupplier") },
   ]);
 
   const measured = products.some((p) => !isCountUnit(p.unit));
   const threshold = el('input.input', {
     type: 'number', min: 0, step: measured ? 'any' : 1,
     inputmode: measured ? 'decimal' : 'numeric',
-    placeholder: 'Leave unchanged',
+    placeholder: t("bulkform.leaveUnchanged"),
   });
   const useDefault = el('input', {
     type: 'checkbox',
@@ -99,12 +100,12 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
   function syncThresholdRow() {
     if (!suggestions.size) {
       if (!demand.enough) {
-        suggestHint.textContent = 'No suggestions yet: the activity log is too short to say how fast anything sells.';
+        suggestHint.textContent = t("bulkform.noSuggestionsYetTheActivityLogIs");
       } else if (matching) {
-        suggestHint.textContent = `Nothing to change: ${matching === count ? 'all' : `all ${matching}`}`
-          + ` of these already sit at the reorder point their demand implies.`;
+        suggestHint.textContent = t("bulkform.nothingToChange", { matching: matching === count ? t("bulkform.all") : t("bulkform.all2", { count: matching }) })
+          + t("bulkform.ofTheseAlreadySitAtTheReorder");
       } else {
-        suggestHint.textContent = 'No suggestions: nothing in this selection has sold recently enough to imply a threshold.';
+        suggestHint.textContent = t("bulkform.noSuggestionsNothingInThisSelectionHas");
       }
       return;
     }
@@ -113,18 +114,18 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
       .slice(0, 3)
       .map((p) => `${p.name} → ${formatQtyIn(suggestions.get(p.id), p.unit)}`)
       .join(', ');
-    suggestHint.textContent = `${suggestions.size} of ${count} would change: ${list}`
-      + (suggestions.size > 3 ? `, and ${suggestions.size - 3} more.` : '.');
+    suggestHint.textContent = t("bulkform.ofWouldChange", { changed: suggestions.size, total: count, list: list })
+      + (suggestions.size > 3 ? t("bulkform.andMore", { count: suggestions.size - 3 }) : '.');
   }
 
   function pick(name, options) {
     return el('select.select', { 'aria-label': name },
-      el('option', { value: KEEP }, 'Leave unchanged'),
+      el('option', { value: KEEP }, t("bulkform.leaveUnchanged")),
       options.map((o) => el('option', { value: o.value }, o.label))
     );
   }
 
-  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, `Apply to ${label}`);
+  const submit = el('button.btn.btn-primary.btn-block', { type: 'submit' }, t("bulkform.applyTo", { field: label }));
 
   const form = el('form', {
     onsubmit: async (e) => {
@@ -141,26 +142,26 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
       }
       if (locationSelect.value !== KEEP) {
         patch.locationId = locationSelect.value === NONE ? null : locationSelect.value;
-        changes.push(`location → ${store.locationName(patch.locationId)}`);
+        changes.push(t("bulkform.location2", { location: store.locationDisplayName(patch.locationId) }));
       }
       if (supplierSelect.value !== KEEP) {
         patch.supplierId = supplierSelect.value === NONE ? null : supplierSelect.value;
-        changes.push(`supplier → ${store.supplierById(patch.supplierId)?.name || 'none'}`);
+        changes.push(t("bulkform.supplier", { supplier: store.supplierById(patch.supplierId)?.name || 'none' }));
       }
       if (useSuggested.checked) {
-        changes.push(`threshold → suggested from demand (${suggestions.size} product${suggestions.size === 1 ? '' : 's'})`);
+        changes.push(t(suggestions.size === 1 ? 'bulkform.thresholdSuggestedFromDemandProduct_one' : 'bulkform.thresholdSuggestedFromDemandProduct_other', { count: suggestions.size }));
       } else if (useDefault.checked) {
         patch.lowStock = null;
-        changes.push('threshold → store default');
+        changes.push(t("bulkform.thresholdStoreDefault"));
       } else if (threshold.value.trim() !== '') {
         // Rounded per product by the store, to what each one's unit can
         // hold — one number here reaches pieces and kilos alike.
         patch.lowStock = Math.max(0, Number.isFinite(threshold.valueAsNumber) ? threshold.valueAsNumber : 0);
-        changes.push(`threshold → ${patch.lowStock}`);
+        changes.push(t("bulkform.threshold", { threshold: patch.lowStock }));
       }
 
       if (!changes.length) {
-        toast('Nothing to change yet', { icon: 'info' });
+        toast(t("bulkform.nothingToChangeYet"), { icon: 'info' });
         return;
       }
 
@@ -186,51 +187,51 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
       } catch (err) {
         console.error(err);
         submit.disabled = false;
-        toast('Couldn’t save. Check your connection', { icon: 'wifiOff' });
+        toast(t("ui.couldnt_save_check_your_connection"), { icon: 'wifiOff' });
       }
     },
   },
     el('p.confirm-message', { style: { marginBottom: '14px' } },
-      'Editing ', el('strong', {}, label), '. Anything left as “Leave unchanged” stays as it is.'),
+      t("bulkform.editing"), el('strong', {}, label), t("bulkform.anythingLeftAsLeaveUnchangedStaysAs")),
     el('div.field-grid', {},
       el('div.field', {},
-        el('label', { htmlFor: 'bulk-category' }, 'Category'),
+        el('label', { htmlFor: 'bulk-category' }, t("ui.category")),
         el('div.select-wrap', {}, Object.assign(categorySelect, { id: 'bulk-category' })),
         newCategory
       ),
       el('div.field', {},
-        el('label', { htmlFor: 'bulk-location' }, 'Location'),
+        el('label', { htmlFor: 'bulk-location' }, t("bulkform.location")),
         el('div.select-wrap', {}, Object.assign(locationSelect, { id: 'bulk-location' })),
         // What this pick does to the stock itself, across the whole
         // selection — worth hearing before choosing, not after.
-        el('p.hint', { id: 'bulk-location-hint' }, 'Stock at a single location moves with it.')
+        el('p.hint', { id: 'bulk-location-hint' }, t("bulkform.stockAtASingleLocationMovesWith"))
       )
     ),
     el('div.field-grid', {},
       el('div.field', {},
-        el('label', { htmlFor: 'bulk-supplier' }, 'Supplier'),
+        el('label', { htmlFor: 'bulk-supplier' }, t("ui.supplier")),
         el('div.select-wrap', {}, Object.assign(supplierSelect, { id: 'bulk-supplier' }))
       ),
       el('div.field', {},
-        el('label', { htmlFor: 'bulk-threshold' }, 'Low stock alert at'),
+        el('label', { htmlFor: 'bulk-threshold' }, t("bulkform.lowStockAlertAt")),
         Object.assign(threshold, { id: 'bulk-threshold' }),
         el('label.check-row', { htmlFor: 'bulk-default-threshold' },
-          useDefault, el('span', {}, `Use the store default (${store.settings.defaultLowStock})`)),
+          useDefault, el('span', {}, t("bulkform.useTheStoreDefault", { threshold: store.settings.defaultLowStock }))),
         el('label.check-row', { htmlFor: 'bulk-suggest-threshold' },
-          useSuggested, el('span', {}, 'Use each product’s suggested reorder point')),
+          useSuggested, el('span', {}, t("bulkform.useEachProductsSuggestedReorderPoint"))),
         suggestHint
       )
     ),
     products.length ? el('p.hint', { style: { marginBottom: '14px' } },
       products.slice(0, 6).map((p) => p.name).join(', ')
-      + (products.length > 6 ? `, and ${products.length - 6} more` : '')) : null,
+      + (products.length > 6 ? t("bulkform.andMore2", { count: products.length - 6 }) : '')) : null,
     submit
   );
 
   syncThresholdRow();
 
   const modal = openModal({
-    title: 'Edit products',
+    title: t("bulkform.editProducts"),
     content: form,
     // Anything picked here lands on the whole selection; losing it to a
     // stray tap means setting it all up again.
