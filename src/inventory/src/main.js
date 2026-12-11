@@ -3,20 +3,23 @@ import './styles/index.css';
 import { el } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { store } from './lib/store.js';
-import { flushQueue, initSync, adoptAccount } from './lib/cloud.js';
 import { applyTheme } from './ui/theme.js';
 import { mountShell } from './ui/shell.js';
-import { setupOfflineBanner } from './ui/offlinebanner.js';
 import { shouldOnboard, openOnboarding } from './ui/onboarding.js';
 import { authView } from './views/auth.js';
 import { downloadFile } from './lib/util.js';
-import { sharedInventory } from './lib/shared-api.js';
+import { sharedJson } from './lib/shared-api.js';
+import { feishuInventory, feishuLoginPaused, signInToFeishuInventory } from './lib/feishu-session.js';
 
 const appRoot = document.getElementById('app');
 const landingLifecycle = new AbortController();
 let landing;
 function showLanding() {
-  landing ||= authView({ onSignedIn: boot, signal: landingLifecycle.signal });
+  landing ||= authView({
+    onSignedIn: boot,
+    signal: landingLifecycle.signal,
+    signIn: signInToFeishuInventory,
+  });
   if (!appRoot.contains(landing)) appRoot.replaceChildren(landing);
 }
 
@@ -30,20 +33,26 @@ function showError(title, message, onRetry) {
 }
 
 async function start() {
-  if (typeof puter === 'undefined') {
-    showLanding();
-    return;
-  }
-
-  let signedIn = false;
   try {
-    signedIn = await Promise.resolve(puter.auth.isSignedIn());
-  } catch {
-    signedIn = false;
-  }
-
-  if (!signedIn) {
-    showLanding();
+    if (feishuInventory && !feishuLoginPaused()) await signInToFeishuInventory();
+    else if (feishuInventory) {
+      showLanding();
+      return;
+    }
+    await sharedJson('/session');
+  } catch (error) {
+    if (!feishuInventory && error.status === 401) {
+      showLanding();
+      const url = new URL(location.href);
+      if (url.searchParams.get('login') === 'failed') {
+        url.searchParams.delete('login');
+        history.replaceState(null, '', url);
+        const status = landing.querySelector('[role="status"]');
+        if (status) status.textContent = t('auth.feishuRetry');
+      }
+      return;
+    }
+    showError(t('auth.incomplete'), t('auth.feishuRetry'), start);
     return;
   }
   await boot();
@@ -60,18 +69,10 @@ async function boot() {
     el('img.boot-mark', { src: './icon-192.png', width: 56, height: 56, alt: '' })));
   window.scrollTo(0, 0);
   try {
-    /* The offline mirror and write queue belong to whoever used this
-       browser last; a different account signing in must not read them
-       or have them replayed into its data. Before any KV read. */
-    if (!sharedInventory) {
-      const user = await puter.auth.getUser().catch(() => null);
-      await adoptAccount(user?.uuid || user?.username);
-      await initSync();
-    }
     await store.init();
   } catch (err) {
     console.error(err);
-    showError(t("ui.couldnt_load_your_inventory"), err.recovery || sharedInventory ? err.message : t("ui.something_went_wrong_talking_to_your_puter_cloud_check_your_connection_and"), () => location.reload());
+    showError(t("ui.couldnt_load_your_inventory"), err.message, () => location.reload());
     if (err.recovery) appRoot.firstElementChild.append(el('button.btn', { onclick: () =>
       downloadFile('inventory-recovery.json', JSON.stringify(err.recovery, null, 2), 'application/json'),
     }, t("ui.download_recovery_data")));
@@ -85,16 +86,12 @@ async function boot() {
   store.recordSnapshot().catch(() => {});
   /* First run on an empty dataset → guided start (or sample data). */
   if (shouldOnboard(store)) openOnboarding();
-  if (!sharedInventory) setupOfflineBanner();
-  /* Writes queued during an offline stretch (or a previous session)
-     replay as soon as there's a connection to replay them into. */
-  if (!sharedInventory && navigator.onLine) flushQueue().catch(() => {});
+
 }
 
 
-/* The built app works with no connection at all: the service worker
-   keeps the shell, the data layer keeps a local mirror. Dev servers
-   transform modules on the fly, so only production registers it. */
+/* Cache static assets and documentation in production. Inventory data
+   and authentication always use the network. */
 if (import.meta.env?.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.error('Service worker failed', err));

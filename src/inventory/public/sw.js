@@ -5,18 +5,13 @@
  *   - navigations: network-first, falling back to the cached shell —
  *     updates flow when online, the stockroom basement still opens the
  *     app when not;
- *   - same-origin assets and the Puter SDK script: stale-while-
- *     revalidate — served instantly from cache, refreshed behind;
- *   - everything else (the Puter API itself): untouched. Data offline
- *     is the app's own IndexedDB mirror's job, not a cache's.
+ *   - same-origin static assets: stale-while-revalidate;
+ *   - authentication and inventory API requests go straight to the network.
  *
  * Bump the version to retire old caches on deploy.
  */
 
-const CACHE = 'inv-shell-v10';
-
-/** The one cross-origin URL worth caching: the Puter SDK bundle. */
-const SDK_URL = 'https://js.puter.com/v2/';
+const CACHE = 'inv-shell-v12';
 
 const PRECACHE = [
   './',
@@ -32,21 +27,12 @@ const PRECACHE = [
   './favicon.ico',
   './favicon-32x32.png',
   './favicon-16x16.png',
-  SDK_URL,
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    // Each URL alone: one blocked icon must not void the whole shell.
-    // The SDK is cross-origin with no CORS headers, so it has to be
-    // fetched no-cors (an opaque response caches fine).
-    await Promise.allSettled(PRECACHE.map((url) => {
-      const request = new URL(url, self.location.href).origin === self.location.origin
-        ? url
-        : new Request(url, { mode: 'no-cors' });
-      return cache.add(request);
-    }));
+    await Promise.allSettled(PRECACHE.map(url => cache.add(url)));
     // The shell references hashed JS/CSS bundles the page fetched
     // before this worker controlled anything, so nothing else caches
     // them on the first visit: visit once, go offline, and the cached
@@ -81,18 +67,15 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   // Requests carry an employee's session. Never serve a previous employee's response.
-  if (url.pathname.startsWith('/api/shared-inventory/')) return;
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(event));
     return;
   }
-  // The SDK by exact URL, not by origin: anything else on that host is
-  // someone else's script, and an opaque response can't be checked.
-  if (url.origin === self.location.origin || request.url === SDK_URL) {
+  if (url.origin === self.location.origin) {
     event.respondWith(staleWhileRevalidate(event));
   }
-  // Anything else — the Puter API above all — goes straight through.
 });
 
 /** The paths that really are the app shell — nothing else may become it. */

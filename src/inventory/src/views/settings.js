@@ -1,3 +1,4 @@
+import { signOutOfSharedInventory } from '../lib/feishu-session.js';
 import { language, languages, saveLanguage, t } from '../i18n/index.js';
 import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -60,7 +61,7 @@ export async function confirmSignOut() {
   const unsynced = pendingWrites();
   const ok = await confirmDialog({
     title: t("ui.sign_out_question"),
-    message: unsynced
+    message: sharedInventory ? t('auth.sharedSignOut') : unsynced
       ? `${unsynced} change${unsynced === 1 ? ' hasn’t' : 's haven’t'} synced to your Puter account yet and will be lost if you sign out now. Everything already synced stays safe.`
       : 'Your inventory stays safe in your Puter account and will be here when you sign back in.',
     confirmLabel: t("ui.sign_out"),
@@ -69,7 +70,16 @@ export async function confirmSignOut() {
   if (!ok) return;
   // Let sign-out finish before reloading, or the reload can cut off the
   // session teardown and come back still signed in.
-  try { await puter.auth.signOut(); } catch {}
+  if (sharedInventory) {
+    try {
+      await signOutOfSharedInventory();
+    } catch {
+      toast(t('auth.incomplete'), { icon: 'wifiOff' });
+      return;
+    }
+  } else {
+    try { await puter.auth.signOut(); } catch {}
+  }
   // The mirror and queue hold this account's data; the next person on
   // this browser must not browse it or replay it into their account.
   if (!sharedInventory) await releaseAccount().catch(() => {});
@@ -410,10 +420,7 @@ function renderInto(root) {
     }
   }
 
-  /* Account: inside a Puter app window the platform owns the session, so
-     offering sign-out would break the host — hide it there. */
   const displayName = store.user?.displayName || t("auth.employee");
-  const isPuterApp = typeof puter !== 'undefined' && puter.env === 'app';
   root.append(
     el('h2.section-title', {}, t("ui.account")),
     el('div.settings-list', {},
@@ -423,10 +430,10 @@ function renderInto(root) {
           el('div.title', {}, displayName),
           el('div.sub', {}, '使用飞书身份登录')
         ),
-        !isPuterApp && el('button.btn.btn-secondary', { onclick: confirmSignOut }, t("ui.sign_out"))
+        el('button.btn.btn-secondary', { onclick: confirmSignOut }, t("ui.sign_out"))
       )
     ),
-    el('p.small.muted', { style: { margin: '18px 4px' } },
+    !sharedInventory && el('p.small.muted', { style: { margin: '18px 4px' } },
       t("ui.inventory_stores_everything_in_your_own_puter_account_powered_by"),
       el('a', { href: 'https://developer.puter.com', target: '_blank', rel: 'noopener' }, 'Puter'), '.')
   );

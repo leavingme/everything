@@ -51,6 +51,19 @@ describe('public landing sign-in', () => {
       expect(document.getElementById(link.hash.slice(1))).not.toBeNull();
     }
   });
+
+  it.each([
+    ['popup_blocked', 'couldn’t open'],
+    ['auth_window_closed', 'before Inventory received your session'],
+    ['auth_timeout', 'timed out waiting for sign-in'],
+  ])('shows guidance for %s and allows retry', async (error, message) => {
+    vi.stubGlobal('puter', { auth: { signIn: vi.fn().mockRejectedValue({ error }) } });
+    const { buttons, onSignedIn, status } = mount();
+    buttons[0].click();
+    await vi.waitFor(() => expect(status.textContent).toContain(message));
+    expect(buttons.every((button) => !button.disabled)).toBe(true);
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
 });
 
 describe('More Apps disclosure', () => {

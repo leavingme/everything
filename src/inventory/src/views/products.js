@@ -65,6 +65,7 @@ export function productsView() {
     locationId: params.get('location') || '',
     supplierId: params.get('supplier') || '',
     category: params.get('category') || '',
+    brand: params.get('brand') || '',
     sort: 'name',
     dir: 1,
   };
@@ -164,6 +165,7 @@ export function productsView() {
     if (state.locationId) q.set('location', state.locationId);
     if (state.supplierId) q.set('supplier', state.supplierId);
     if (state.category) q.set('category', state.category);
+    if (state.brand) q.set('brand', state.brand);
     const qs = q.toString();
     history.replaceState(null, '', qs ? `#/products?${qs}` : '#/products');
   }
@@ -258,6 +260,15 @@ export function productsView() {
     if (catSelect.value !== state.category) { state.category = ''; syncUrl(); }
   }
 
+  const brandSelect = filterSelect(t('product.filterBrand'),
+    () => [...new Set(store.products.map((p) => p.brand).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b)).map((name) => ({ id: name, name })),
+    (v) => { state.brand = v; syncUrl(); renderList(); }, t('product.allBrands'));
+  if (state.brand) {
+    brandSelect.value = state.brand;
+    if (brandSelect.value !== state.brand) { state.brand = ''; syncUrl(); }
+  }
+
   function filterSelect(label, items, onPick, allLabel) {
     const sel = el('select.select', {
       'aria-label': label,
@@ -303,7 +314,8 @@ export function productsView() {
       el('div.searchbox', { html: icon('search', 16, 2) }, search),
       el('div.select-wrap', {}, locSelect),
       el('div.select-wrap', {}, supSelect),
-      el('div.select-wrap', {}, catSelect)
+      el('div.select-wrap', {}, catSelect),
+      el('div.select-wrap', {}, brandSelect)
     ),
     el('div.toolbar', {},
       chips,
@@ -1303,6 +1315,7 @@ export function productsView() {
     locSelect.refill();
     supSelect.refill();
     catSelect.refill();
+    brandSelect.refill();
     renderChips();
     renderList();
   };

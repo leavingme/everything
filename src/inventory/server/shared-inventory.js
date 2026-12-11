@@ -105,8 +105,14 @@ function imageType(bytes) {
   throw invalid('不支持的图片格式。');
 }
 
-export function createSharedInventory({ database, tenant, identify, canAccess = () => true }) {
-  if (!tenant || typeof identify !== 'function') throw new Error('Shared inventory requires a configured tenant and identity verifier.');
+export function createSharedInventory({ database, tenant, identify, identifyRequest, canAccess = () => true }) {
+  if (!tenant || typeof (identifyRequest ?? identify) !== 'function') {
+    throw new Error('Shared inventory requires a configured tenant and identity verifier.');
+  }
+  const authenticate = identifyRequest ?? (req => {
+    const token = /^Bearer ([^\s,]{1,8192})$/i.exec(req.headers.authorization ?? '')?.[1];
+    return token ? identify(token) : null;
+  });
   const db = new DatabaseSync(database);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -184,9 +190,7 @@ export function createSharedInventory({ database, tenant, identify, canAccess = 
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
-      const token = /^Bearer ([^\s,]{1,8192})$/i.exec(req.headers.authorization ?? '')?.[1];
-      if (!token) throw unauthorized();
-      const actor = await identify(token);
+      const actor = await authenticate(req);
       if (!actor?.id) throw unauthorized();
       if (actor.tenant !== tenant || !await canAccess(actor, req.method === 'GET' ? 'read' : 'write')) throw forbidden();
       const path = url.pathname.slice(sharedPrefix.length);

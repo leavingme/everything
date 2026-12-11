@@ -184,8 +184,8 @@ export function toCSV(rows) {
  * the canonical `header` names, so an export re-imports losslessly.
  */
 export const PRODUCT_COLUMNS = [
-  { key: 'name', header: 'Name', aliases: ['name', 'product', 'productname', 'item', 'itemname', 'title', 'description', '商品名称', '商品名', '品名'] },
-  { key: 'sku', header: 'SKU', aliases: ['sku', 'code', 'itemcode', 'productcode', 'partnumber', 'part', 'ref', 'reference', '商品编码', '货号'] },
+  { key: 'name', header: 'Name', aliases: ['name', 'product', 'productname', 'item', 'itemname', 'title', 'description', '商品名称', '商品名', '品名', '产品名称', '产品中文名称', '产品中文品名', '中文名称', '产品中文名', 'description品名', 'productname产品名称'] },
+  { key: 'sku', header: 'SKU', aliases: ['sku', 'code', 'itemcode', 'productcode', 'partnumber', 'part', 'ref', 'reference', '商品编码', '货号', 'code产品代码'] },
   { key: 'barcode', header: 'Barcode', aliases: ['barcode', 'upc', 'ean', 'gtin', 'ean13', 'upca', 'scancode', 'barcodenumber', '条码', '商品条码'] },
   { key: 'category', header: 'Category', aliases: ['category', 'type', 'group', 'department', '分类', '商品分类'] },
   { key: 'quantity', header: 'Quantity', aliases: ['quantity', 'qty', 'stock', 'onhand', 'count', 'units', 'instock', 'stocklevel', 'quantityonhand', '库存数量', '在库数量', '数量', '期初库存'] },
@@ -201,7 +201,7 @@ export const PRODUCT_COLUMNS = [
   { key: 'bin', header: 'Bin', aliases: ['bin', 'bincode', 'shelf', 'shelfcode', 'aisle', 'slot', 'position', 'binlocation', '货位', '货位编码'] },
   { key: 'binByLocation', header: 'Bins by location', aliases: ['binsbylocation', 'binbylocation', 'binsperlocation', 'shelfbylocation', 'binbreakdown'] },
   { key: 'stockByLocation', header: 'Stock by location', aliases: ['stockbylocation', 'locationstock', 'stockperlocation', 'bylocation', 'locationbreakdown'] },
-  { key: 'supplier', header: 'Supplier', aliases: ['supplier', 'vendor', 'manufacturer', 'brand', 'source', '供应商', '供货商'] },
+  { key: 'supplier', header: 'Supplier', aliases: ['supplier', 'vendor', 'manufacturer', 'source', '供应商', '供货商'] },
   { key: 'supplierLeadTime', header: 'Supplier lead time (days)', aliases: ['supplierleadtimedays', 'supplierleadtime', 'leadtimedays', 'leadtime', 'deliverydays'] },
   { key: 'supplierMinOrder', header: 'Supplier minimum order', aliases: ['supplierminimumorder', 'supplierminorder', 'minimumorder', 'minorder', 'moq', 'orderminimum'] },
   { key: 'cost', header: 'Purchase cost', aliases: ['purchasecost', 'cost', 'unitcost', 'costprice', 'buyprice', 'purchaseprice', 'costperunit', '采购成本', '单位采购成本', '成本价'] },
@@ -209,6 +209,9 @@ export const PRODUCT_COLUMNS = [
   { key: 'lowStock', header: 'Low stock threshold', aliases: ['lowstockthreshold', 'lowstock', 'reorderpoint', 'reorderlevel', 'minstock', 'minimum', 'minqty', 'threshold', 'alertlevel', '低库存阈值', '最低库存'] },
   { key: 'reorderQty', header: 'Reorder quantity', aliases: ['reorderquantity', 'reorderqty', 'orderquantity', 'orderqty', 'reorderamount', '补货量', '补货数量'] },
   { key: 'notes', header: 'Notes', aliases: ['notes', 'note', 'comment', 'comments', 'remarks', 'memo', '备注'] },
+  { key: 'brand', header: 'Brand', aliases: ['brand', '品牌'] },
+  { key: 'englishName', header: 'English name', aliases: ['englishname', '英文品名', '英文名称', '产品英文名', 'description英文品名'] },
+  { key: 'specification', header: 'Specification', aliases: ['specification', 'size规格', '规格型号', '规格', '容量'] },
   { key: 'archived', header: 'Archived', aliases: ['archived', 'archive', 'inactive', 'discontinued', 'retired'] },
 ];
 
@@ -310,6 +313,21 @@ export function parseStockText(text, { decimals = false, onSkip = null } = {}) {
   return out;
 }
 
+/** Physical warehouse columns supported by the import review. Other
+ * warehouse names can be explicitly labeled "Warehouse: <name>". */
+export function warehouseColumnsOf(header) {
+  const known = new Set([
+    '深圳仓', '深圳仓901', '深圳库存', '茶仓', '茶仓库存',
+    '香港仓', '香港恒泰', '保税仓', '广州保税仓', '恒大库存',
+  ]);
+  return header.flatMap((label, index) => {
+    const raw = String(label).trim();
+    const explicit = /^(?:warehouse|仓库)\s*[:：]\s*(.+)$/i.exec(raw);
+    const name = explicit?.[1].trim() || (known.has(raw) ? raw : '');
+    return name ? [{ index, name }] : [];
+  });
+}
+
 /**
  * Does the first row look like a header? True when at least one cell
  * matches a known alias and no cell parses as a bare number.
@@ -373,9 +391,13 @@ export function autoMapColumns(header) {
  *   `null`/empty — the column is there and this cell is blank, which is
  *                 a value the file is stating (no price, no category).
  */
-export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null } = {}) {
+export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, warehouseColumns = [], sourceFile = '', header = [] } = {}) {
   const drafts = [];
   const errors = [];
+  const sourceHeaders = header.map(normalizeHeader);
+  const sourceRecord = sourceHeaders.findIndex((h) => ['recordid', '来源记录id'].includes(h));
+  const sourceUpdated = sourceHeaders.findIndex((h) => ['date更新时间', '更新时间', '更新日期', 'sourceupdatedat'].includes(h));
+  const sourceValue = (row, index) => unescapeFormula(String(row[index] ?? '').trim()).slice(0, 120);
   const has = (key) => mapping[key] !== undefined;
   /**
    * Does this row actually carry the column's cell? A ragged row —
@@ -411,6 +433,9 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null } = {
       sku: cell(row, 'sku'),
       barcode: stated(row, 'barcode'),
       category: stated(row, 'category'),
+      brand: stated(row, 'brand'),
+      englishName: stated(row, 'englishName'),
+      specification: stated(row, 'specification'),
       locationName: cell(row, 'location'),
       supplierName: cell(row, 'supplier'),
       notes: stated(row, 'notes'),
@@ -432,6 +457,11 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null } = {
       supplierLeadTime: undefined,
       supplierMinOrder: undefined,
       archived: present(row, 'archived') ? false : undefined,
+      ...(sourceFile && { importSource: {
+        file: sourceFile.slice(0, 255), line,
+        record: sourceValue(row, sourceRecord),
+        updated: sourceValue(row, sourceUpdated),
+      } }),
     };
 
     // An unreadable cell is neither a value nor a blank: the file tried
@@ -487,6 +517,26 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null } = {
         // with it so previews and merges agree.
         draft.quantity = Math.round(list.reduce((n, s) => n + s.qty, 0) * 1000) / 1000;
       }
+    }
+    if (warehouseColumns.length) {
+      const stock = [];
+      let invalid = false;
+      for (const { index, name } of warehouseColumns) {
+        const raw = unescapeFormula(String(row[index] ?? '').trim());
+        if (!raw) continue;
+        const qty = parseQty(raw, { decimals: measured });
+        if (!Number.isFinite(qty)) {
+          invalid = true;
+          errors.push({ line, message: `Unreadable quantity for ${name}: "${raw}"`, blocking: true });
+        } else stock.push({ name, qty });
+      }
+      // Blank warehouse cells are unspecified. An explicit zero clears
+      // only that warehouse, and an invalid cell blocks the import.
+      draft.stock = invalid ? [] : stock;
+      draft.quantity = !invalid && stock.length
+        ? Math.round(stock.reduce((total, entry) => total + entry.qty, 0) * 1000) / 1000
+        : undefined;
+      draft.partialStock = true;
     }
     const packRaw = cell(row, 'packSize');
     if (packRaw) {
@@ -645,6 +695,9 @@ export function productsToCSV(products, { locations = [], suppliers = [] } = {})
       numCell(p.lowStock),
       numCell(p.reorderQty),
       escapeFormula(p.notes ?? ''),
+      escapeFormula(p.brand ?? ''),
+      escapeFormula(p.englishName ?? ''),
+      escapeFormula(p.specification ?? ''),
       p.archived ? 'Yes' : '',
     ]);
   }

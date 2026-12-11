@@ -7,6 +7,14 @@ function isInventoryToken(token, appUid) {
     const parts = token.split('.');
     if (parts.length !== 3) return false;
     const data = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+    // Puter v2 uses short claims and encodes the app UUID as standard base64.
+    // Reject duplicate aliases so this gate and Puter agree on the audience.
+    if (Object.hasOwn(data, 't') || Object.hasOwn(data, 'au')) {
+      if (Object.hasOwn(data, 'type') || Object.hasOwn(data, 'app_uid') || data.t !== 'au') return false;
+      const uuid = appUid.slice(4);
+      return data.au === appUid || (appUid.startsWith('app-') && uuidPattern.test(uuid)
+        && data.au === Buffer.from(uuid.replaceAll('-', ''), 'hex').toString('base64'));
+    }
     return data.type === 'app-under-user' && data.app_uid === appUid;
   } catch {
     return false;

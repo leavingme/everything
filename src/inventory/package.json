@@ -1,18 +1,19 @@
 {
   "name": "inventory-management",
   "version": "1.0.0",
-  "description": "Inventory management on Puter: products, quantities, locations, purchase cost, low-stock alerts, suppliers, and CSV import/export",
+  "description": "Hengtai shared inventory with Feishu sign-in",
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 127.0.0.1 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dev:shared": "VITE_INVENTORY_SHARED=1 INVENTORY_SHARED_FIXTURES=1 vite --host 127.0.0.1 --strictPort",
-    "build:shared": "VITE_INVENTORY_SHARED=1 vite build",
-    "serve:shared": "node server/start.js"
+    "dev:shared": "npm run dev",
+    "build:shared": "npm run build",
+    "serve:shared": "npm run serve",
+    "serve": "node server/start.js"
   },
   "dependencies": {
     "lucide": "^1.28.0",

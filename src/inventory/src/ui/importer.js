@@ -10,8 +10,8 @@ import { icon } from './icons.js';
 import { openModal } from './modal.js';
 import { toast } from './toast.js';
 import { store } from '../lib/store.js';
-import { parseCSV, looksLikeHeader, autoMapColumns, rowsToDrafts, PRODUCT_COLUMNS } from '../lib/csv.js';
-import { mergeImport, archivedMatches, kitStockMatches } from '../lib/inventory.js';
+import { parseCSV, looksLikeHeader, autoMapColumns, rowsToDrafts, warehouseColumnsOf, PRODUCT_COLUMNS } from '../lib/csv.js';
+import { mergeImport, archivedMatches, kitStockMatches, importSkuConflicts } from '../lib/inventory.js';
 
 /** Placeholder for a field the file has no column for. */
 const unstated = () => el('span.muted', { title: 'Not in this file; left as it is' }, '–');
@@ -77,17 +77,18 @@ export function openImporter({ onDone } = {}) {
     }
     // With a header stripped, the first data row is spreadsheet row 2 —
     // warnings should name the row the user will actually look up.
-    renderReview(header, dataRows, hasHeader ? autoMapColumns(rows[0]) : {}, hasHeader ? 2 : 1);
+    renderReview(header, dataRows, hasHeader ? autoMapColumns(rows[0]) : {}, hasHeader ? 2 : 1, file.name);
   }
 
   /* Step 2 — mapping, merge mode, preview, apply */
-  function renderReview(header, dataRows, mapping, firstLine = 1) {
+  function renderReview(header, dataRows, mapping, firstLine, sourceFile) {
     reviewing = true;
     clear(body);
     let mode = 'update';
 
     const summary = el('div.import-summary', { 'aria-live': 'polite' });
     const archivedNote = el('p.import-note', { hidden: true });
+    const conflictNote = el('p.import-note', { hidden: true, role: 'alert' });
     const kitNote = el('p.import-note', { hidden: true });
     const errorsBox = el('div.import-errors', { hidden: true });
     const previewWrap = el('div.import-review');
@@ -98,11 +99,23 @@ export function openImporter({ onDone } = {}) {
        could start another — or re-enable the button through refresh()
        — is locked, or a mid-flight remap could fire a second
        applyImport against the same products and duplicate rows. */
+    const warehouses = warehouseColumnsOf(header).map((column) => ({
+      ...column,
+      input: el('input', { type: 'checkbox', onchange: () => refresh() }),
+    }));
+    const warehouseFields = warehouses.length ? el('fieldset.field', {},
+      el('legend', {}, t('import.warehouseColumns')),
+      el('p.hint', {}, t('import.warehouseHelp')),
+      warehouses.map(({ input, name, index }) =>
+        el('label', {}, input, ' ', header[index] === name ? name : `${header[index]} → ${name}`))
+    ) : null;
+
     let applying = false;
     function setBusy(busy) {
       applying = busy;
       for (const s of mapGrid.querySelectorAll('select')) s.disabled = busy;
       for (const b of modeSeg.querySelectorAll('button')) b.disabled = busy;
+      for (const { input } of warehouses) input.disabled = busy;
       backBtn.disabled = busy;
       applyBtn.setAttribute('aria-busy', String(busy));
       if (busy) {
@@ -168,6 +181,7 @@ export function openImporter({ onDone } = {}) {
     };
 
     let current = { drafts: [], errors: [] };
+    let blocked = false;
 
     /**
      * SKU → the unit of the product it matches, indexed once per pass.
@@ -190,10 +204,27 @@ export function openImporter({ onDone } = {}) {
 
     function refresh() {
       modeHint.textContent = MODE_HINTS[mode];
+      const selectedWarehouses = warehouses.filter(({ input }) => input.checked);
       current = rowsToDrafts(dataRows, mapping, {
         firstLine,
         unitOf: unitIndex(),
+        warehouseColumns: selectedWarehouses,
+        sourceFile,
+        header,
       });
+      const conflicts = importSkuConflicts(store.products, current.drafts, mode);
+      const selectedNames = new Set(selectedWarehouses.map(({ name }) => name.toLowerCase()));
+      const overlap = selectedNames.size !== selectedWarehouses.length
+        || selectedWarehouses.some(({ index }) => Object.values(mapping).includes(index));
+      const issues = [
+        conflicts.length && t('import.skuConflict', { skus: conflicts.slice(0, 12).join(', ') }),
+        overlap && t('import.warehouseOverlap'),
+        selectedWarehouses.length > 0 && current.drafts.some((draft) => !draft.sku)
+          && t('import.warehouseSkuRequired'),
+      ].filter(Boolean);
+      conflictNote.hidden = !issues.length;
+      conflictNote.textContent = issues.join(' ');
+      blocked = issues.length > 0 || current.errors.some((error) => error.blocking);
       const merged = mergeImport(store.products, current.drafts, mode);
 
       clear(summary);
@@ -243,13 +274,16 @@ export function openImporter({ onDone } = {}) {
             el(h === 'Qty' || h === 'Cost' ? 'th.num' : 'th', { scope: 'col' }, h))
         )),
         el('tbody', {}, shown.map((dr) => el('tr', {},
-          el('td', {}, el('div.cell-main', {}, dr.name)),
+          el('td', {}, el('div.cell-main', {}, dr.name),
+            el('div.small.muted', {}, [dr.brand, dr.englishName, dr.specification].filter(Boolean).join(' · '))),
           el('td.mono', {}, dr.sku || ''),
           el('td', {}, dr.category || ''),
           // A column the file doesn't have shows as a dash: nothing is
           // being imported into it, and 0 would claim otherwise.
           el('td.num', {}, dr.quantity === undefined ? unstated() : String(dr.quantity)),
-          el('td', {}, dr.locationName || ''),
+          el('td', {}, dr.stock?.length
+            ? dr.stock.map(({ name, qty }) => `${name}: ${qty}`).join(' · ')
+            : (dr.locationName || '')),
           el('td', {}, dr.supplierName || ''),
           // A stated zero prints as 0.00, the way the quantity above it
           // prints 0: a mapped Cost column whose cell is blank or "0"
@@ -263,7 +297,7 @@ export function openImporter({ onDone } = {}) {
           `and ${current.drafts.length - shown.length} more rows`));
       }
 
-      applyBtn.disabled = applying || !current.drafts.length;
+      applyBtn.disabled = applying || blocked || !current.drafts.length;
       applyBtn.textContent = current.drafts.length
         ? `Import ${current.drafts.length} row${current.drafts.length === 1 ? '' : 's'}`
         : 'Nothing to import';
@@ -272,10 +306,12 @@ export function openImporter({ onDone } = {}) {
     append(body, [
       el('h3.section-title', {}, 'Columns'),
       mapGrid,
+      warehouseFields,
       el('h3.section-title', {}, 'If a SKU already exists'),
       el('div.field', {}, modeSeg, modeHint),
       el('h3.section-title', {}, t("ui.preview")),
       summary,
+      conflictNote,
       archivedNote,
       kitNote,
       previewWrap,
@@ -289,7 +325,7 @@ export function openImporter({ onDone } = {}) {
     ]);
 
     applyBtn.addEventListener('click', async () => {
-      if (applying) return;
+      if (applying || blocked || !current.drafts.length) return;
       setBusy(true);
       try {
         const res = await store.applyImport(current.drafts, mode);

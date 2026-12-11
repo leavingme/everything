@@ -151,7 +151,6 @@ export function mountShell(appRoot) {
 
   /* Sidebar (desktop) */
   const displayName = store.user?.displayName || t("auth.employee");
-  const isPuterApp = typeof puter !== 'undefined' && puter.env === 'app';
   const sidebarNav = el('div', { style: { display: 'contents' } });
   const isMac = /Mac|iP/.test(navigator.platform || '');
   const sidebar = el('nav.sidebar', { 'aria-label': t("ui.main_navigation") },
@@ -176,7 +175,7 @@ export function mountShell(appRoot) {
     el('div.sidebar-user', {},
       el('span.user-avatar', {}, displayName.charAt(0).toUpperCase()),
       el('span.name', { title: displayName }, displayName),
-      !isPuterApp && el('button.icon-btn', {
+      el('button.icon-btn', {
         html: icon('logout', 18, 2),
         'aria-label': t("ui.sign_out"),
         title: t("ui.sign_out"),

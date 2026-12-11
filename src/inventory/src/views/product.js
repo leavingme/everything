@@ -147,11 +147,19 @@ export function productView() {
             p.sku ? el('span.mono', {}, p.sku) : null,
             p.barcode ? el('span.mono', {}, p.barcode) : null,
             p.category || null,
+            p.brand,
+            p.englishName,
+            p.specification,
             supplier
               ? el('a', { href: `#/products?supplier=${encodeURIComponent(supplier.id)}` }, supplier.name)
               : null,
             packSizeOf(p) ? `${formatQtyIn(packSizeOf(p), p.unit)} per ${packLabel(p, 1)}` : null,
           ].filter(Boolean).flatMap((part, i) => (i ? [' · ', part] : [part]))),
+          p.importSource?.file && el('p.small.muted', {}, [
+            t('product.importSource', p.importSource),
+            p.importSource.record && t('product.sourceRecord', p.importSource),
+            p.importSource.updated && t('product.sourceUpdated', p.importSource),
+          ].filter(Boolean).join(' · ')),
           el('div.product-hero-badges', {},
             el('span.badge', { className: `badge ${status}` }, STATUS_LABELS[status]),
             urgent && status === 'ok' ? el('span.badge.low', {}, t("ui.running_out")) : null,

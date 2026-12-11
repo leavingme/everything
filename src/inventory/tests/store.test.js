@@ -2302,6 +2302,32 @@ describe('applyImport and locations', () => {
     expect(p.quantity).toBe(15);
   });
 
+  it('patches only named warehouses, including zero, and keeps import provenance across reload', async () => {
+    await store.applyImport([draft({ stock: [{ name: '深圳仓', qty: 5 }, { name: '茶仓', qty: 7 }] })]);
+    await store.applyImport([draft({
+      brand: 'Brand', englishName: 'Cable', specification: '2 m',
+      partialStock: true, quantity: 0, stock: [{ name: '深圳仓', qty: 0 }],
+      importSource: { file: 'inventory.csv', line: 2, record: 'rec1' },
+    })]);
+    await store.init();
+    const tea = store.locations.find((l) => l.name === '茶仓').id;
+    expect(store.products[0]).toMatchObject({
+      brand: 'Brand', englishName: 'Cable', specification: '2 m',
+      stock: { [tea]: 7 }, quantity: 7, importSource: { file: 'inventory.csv', line: 2, record: 'rec1' },
+    });
+    expect(Object.keys(store.products[0].stock)).toEqual([tea]);
+    expect(store.activity[0]).toMatchObject({ kind: 'import', note: 'inventory.csv' });
+  });
+
+  it('rejects an import when the same SKU identifies products from different brands', async () => {
+    await expect(store.applyImport([
+      draft({ sku: 'CB-1', brand: 'First' }),
+      draft({ sku: ' cb-1 ', brand: 'Second' }),
+    ])).rejects.toThrow('Conflicting SKUs');
+    expect(store.products).toEqual([]);
+    expect(store.activity).toEqual([]);
+  });
+
   it('puts a plain quantity at the row’s location', async () => {
     await store.applyImport([draft({ quantity: 4, locationName: 'Depot' })]);
     const depot = store.locations[0].id;

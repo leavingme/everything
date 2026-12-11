@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseCSV, toCSV, looksLikeHeader, autoMapColumns, rowsToDrafts,
   productsToCSV, activityToCSV, parseBool, parseStockText, stockToText,
-  binsToText, parseBinsText, PRODUCT_COLUMNS,
+  binsToText, parseBinsText, PRODUCT_COLUMNS, warehouseColumnsOf,
 } from '../src/lib/csv.js';
 
 describe('parseCSV', () => {
@@ -676,5 +676,33 @@ describe('bin columns', () => {
     expect(map.location).toBe(2);
     const { drafts } = rowsToDrafts([['Mouse', 'A3-12', 'Main warehouse']], map);
     expect(drafts[0]).toMatchObject({ bin: 'A3-12', locationName: 'Main warehouse' });
+  });
+});
+
+describe('brand inventory worksheets', () => {
+  it('maps Feishu product columns and only imports selected physical warehouse cells', () => {
+    const [header, ...rows] = parseCSV('货号,Description品名,品牌,英文品名,Size规格,深圳仓,茶仓,仓库：北仓,运输途中,有赞库存,Record ID,Date|更新时间\nK18-1,发膜,K18,Hair mask,50 mL,0,,4,9,5,rec1,2026-12-10');
+    const columns = warehouseColumnsOf(header);
+    expect(columns.map(({ name }) => name)).toEqual(['深圳仓', '茶仓', '北仓']);
+    const { drafts, errors } = rowsToDrafts(rows, autoMapColumns(header), {
+      header, warehouseColumns: columns, sourceFile: 'K18.csv',
+    });
+    expect(errors).toEqual([]);
+    expect(drafts[0]).toMatchObject({
+      sku: 'K18-1', name: '发膜', brand: 'K18', englishName: 'Hair mask', specification: '50 mL',
+      partialStock: true, quantity: 4,
+      stock: [{ name: '深圳仓', qty: 0 }, { name: '北仓', qty: 4 }],
+      importSource: { file: 'K18.csv', line: 2, record: 'rec1', updated: '2026-12-10' },
+    });
+  });
+
+  it('blocks malformed selected stock and round-trips the new product fields', () => {
+    const [header, ...rows] = parseCSV('Name,SKU,深圳仓,茶仓\nMask,M-1,7,-2');
+    const result = rowsToDrafts(rows, autoMapColumns(header), { warehouseColumns: warehouseColumnsOf(header) });
+    expect(result.errors).toEqual([expect.objectContaining({ blocking: true })]);
+    expect(result.drafts[0].stock).toEqual([]);
+    const product = { name: '发膜', sku: 'M-1', brand: 'K18', englishName: 'Hair mask', specification: '50 mL' };
+    const [exportHeader, ...exportRows] = parseCSV(productsToCSV([product]));
+    expect(rowsToDrafts(exportRows, autoMapColumns(exportHeader)).drafts[0]).toMatchObject(product);
   });
 });

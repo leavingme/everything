@@ -1,8 +1,6 @@
-# Inventory
+# Hengtai Inventory
 
-Inventory management on [Puter](https://puter.com): products, per-location stock, barcodes, photos, purchase cost, low-stock alerts, supplier orders, history, reports, and CSV import/export.
-
-Built with vanilla JavaScript (no frameworks), [Puter.js](https://docs.puter.com) for auth and storage, [Lucide](https://lucide.dev) icons, and [Vite](https://vite.dev).
+Shared inventory for Hengtai employees with Feishu sign-in and server-side inventory and audit records.
 
 ## Features
 
@@ -30,102 +28,32 @@ Built with vanilla JavaScript (no frameworks), [Puter.js](https://docs.puter.com
 - **CSV import/export**: column auto-detection (including shelf codes, per-location stock and bins), SKU matching (update, add to stock, or skip), losslessly re-importable exports
 - **Safety net**: undo on delete, full JSON backup/restore, and automatic snapshots before anything destructive
 - **Design**: responsive app shell (sidebar on desktop, tab bar on mobile), light/dark/system theme, keyboard- and screen-reader-friendly
-- **Storage**: everything lives in the user's own Puter account via `puter.kv` and `puter.fs`; no server of our own
+- **Storage**: inventory, photos, and employee audit records are stored in the shared SQLite database.
 
 ## Development
 
-```sh
-npm install
-npm run dev
-```
+Use Node.js 24. Run `npm ci` and `npm run dev` to open the loopback-only preview at
+`http://127.0.0.1:5174/`. Log in as fixture employees using
+`/api/feishu/login?as=alice` or `/api/feishu/login?as=bob`; the `guest` fixture
+is rejected. The fixture database resets on restart unless `INVENTORY_FIXTURE_DB`
+names a local SQLite file.
 
-Open `http://localhost:5174/` for the real Puter SDK, or `http://localhost:5174/mock.html` for a local in-memory mock of Puter (no account needed; data persists in localStorage).
-
-## Company inventory development
-
-Run `npm run dev:shared` (Node.js 22.13 or newer). In two tabs, open
-`http://127.0.0.1:5174/mock.html?as=alice` and
-`http://127.0.0.1:5174/mock.html?as=bob`. Both accounts use the same
-temporary inventory. The `guest` fixture is rejected. The fixture server
-only accepts loopback traffic, and its database resets on restart unless
-`INVENTORY_FIXTURE_DB` names a local SQLite file.
-
-Use **Refresh inventory** to fetch another user's latest changes after
-saving any open form. The shared mode requires an online connection.
-In **History**, **Recent changes by employee** shows the server's latest
-100 audit entries. The rest remain recorded in the database.
-
-To run against Puter in a separate development deployment, build with
-`npm run build:shared` and run `npm run serve:shared`. Serve
-`/api/shared-inventory/*` through the same origin as the build. Configure:
-
-- `INVENTORY_SHARED_DB` — private SQLite file on a persistent volume.
-- `INVENTORY_FEISHU_TENANT` — the approved Feishu tenant.
-- `PUTER_WHOAMI_URL` — the trusted Puter API's `/whoami` URL.
-- `PUTER_INVENTORY_APP_UID` — the Puter application UID assigned to the Inventory origin.
-- `PUTER_DATABASE_URL` — a private MySQL connection with read-only grants for the identity columns used in `server/puter-identity.js`.
-
-The shared database starts empty. Import a confirmed inventory backup only after
-choosing the authoritative dataset. JSON backups contain photo paths and do not
-carry the image files. The unflagged build retains the original per-account workflow.
-
-## Tests
+Use **Refresh inventory** to fetch another employee's latest changes after saving
+any open form. **History** shows the most recent audit entries. The database
+retains the complete audit trail.
 
 ```sh
 npm test
-```
-
-Vitest unit tests cover the CSV parser/serializer and column mapping, inventory logic (stock status, stats, filtering, import merge), per-location stock and its migration, units and pack sizes, the activity log, reorder maths, demand rates and the thresholds they imply, take-out baskets, per-location minimums and the transfers they imply, supplier sources and their price lists, shelf codes and the walk they imply, variant families and their totals, kept counts and their bounded history, kit recipes and what they can make, report maths, backup validation, and the store's persistence paths against a fake Puter SDK.
-
-`tests/integrity.test.js` reproduces GitHub issues #34–#38 using independent
-store sessions and injected storage failures. It checks concurrent and offline
-stock movements, receipt recovery, retained rejected writes, fulfillable kit
-sales, and required safety snapshots. `tests/sync-ui.test.js` checks the error,
-retry, and receipt recovery controls in the DOM.
-
-## Persistence and recovery
-
-Inventory edits are recorded under unique `inv:op:v1:<uuid>` keys before the
-ordinary collection keys are updated. These immutable commits are authoritative;
-the collection keys are projections. Stock and its activity share a commit, and
-purchase receipts include order state in the same commit. A reload reconstructs
-the complete receipt even when a projection write failed. A network retry reuses
-the commit key, so it cannot apply the receipt twice.
-
-Each commit describes changes from the session's own last saved state. Different
-records and fields merge, and stock and lot deltas accumulate across sessions.
-Changes discovered before saving that would overdraw stock are rejected. If two
-in-flight commits together overdraw stock, or edit a concurrently deleted record,
-loading stops with an explicit conflict and a download of the preserved operation
-data for review. That recovery file is diagnostic data, not an ordinary backup.
-
-The implementation uses the documented [KV list](https://docs.puter.com/KV/list/)
-and [KV set](https://docs.puter.com/KV/set/) APIs. It lists journal keys and fetches
-only uncached immutable entries; materialized collections update incrementally.
-The journal currently retains prior operations, including after a logical erase,
-and its key listing grows with usage. Do not delete journal entries or deploy an
-older writer against this format: a future compaction needs a coordinated
-checkpoint/migration. Reload existing tabs when deploying this version.
-
-API-rejected offline writes stay on the device and offer retry and backup export.
-An automatic safety snapshot must save both its payload and manifest to the cloud
-before erase, restore, import, stocktake, or take-out can proceed. Those operations
-therefore need a connection; disposable sample cleanup explicitly bypasses the
-snapshot. Routine stock edits and receipts still queue while offline.
-
-## Build
-
-```sh
 npm run build
 ```
 
-Static output lands in `dist/`.
+`npm run build` outputs the shared application to `dist/`. Older commands ending
+in `:shared` call the same application.
 
 ## Landing page, documentation, and guides
 
-The signed-out home page is a static, crawlable landing page, inspired by the
-sibling `cap-table` project. Signed-in visitors continue into the existing app.
-Public help is available without a Puter session or JavaScript:
+The home page signs employees in with Feishu. The existing help library serves
+its documents without JavaScript or authentication:
 
 - `/docs/`: 25 product walkthroughs, from setup and importing to stocktakes, printing,
   settings, troubleshooting, and a reference section covering the CSV columns, the
@@ -140,7 +68,7 @@ the article text and links are present in the generated HTML.
 
 ### Editing content
 
-- `src/views/landing.html`: shared landing page, header, and footer; the sign-in
+- `src/views/shared-landing.html`: the Feishu sign-in page. The sign-in
   view enhances the same HTML that Vite inserts into the initial document.
 - `src/styles/landing.css`: public-page styling scoped to `.landing`.
 - `site/content.js`: article content, categories, section IDs, and related links.
@@ -150,7 +78,7 @@ the article text and links are present in the generated HTML.
 
 ### Hosting
 
-The production site is hosted at `https://inventory.puter.com`. Deploy the complete
+Hengtai Inventory is hosted at `https://inventory.hengtai.shop`. Deploy the complete
 `dist/` directory at the origin's root. The build emits an `index.html` for each
 article and collection, plus `404.html`; configure the
 static host to serve directory indexes and use that file for missing pages.
@@ -158,7 +86,7 @@ Do not rewrite all requests to the app's root document. App routes continue to
 use `#/…`. The Vite development server also supports library routes, canonical
 trailing-slash redirects, and missing-article responses.
 
-The default build uses `https://inventory.puter.com` for canonical links, absolute
+The default build uses `https://inventory.hengtai.shop` for canonical links, absolute
 social URLs, structured article metadata, and `sitemap.xml`:
 
 ```sh
@@ -173,6 +101,42 @@ never falls back to showing the inventory workspace.
 
 The public-site tests cover links, assets, metadata, search, mobile navigation,
 sign-in retries, and offline page isolation alongside the existing inventory tests.
+
+## Hengtai shared inventory
+
+The shared build uses Feishu for employee sign-in and keeps inventory, employee grants,
+and sessions in its own SQLite database. Build with `npm run build` and route
+`/api/feishu/*` and `/api/shared-inventory/*` on the same HTTPS origin to
+`npm run serve`. Set `INVENTORY_ORIGIN` to that origin with no trailing slash.
+Configure `INVENTORY_SHARED_DB`, `INVENTORY_FEISHU_APP_ID`, `INVENTORY_FEISHU_TENANT`,
+and `INVENTORY_FEISHU_APP_SECRET_FILE` (or inject `INVENTORY_FEISHU_APP_SECRET`).
+The browser callback is `/api/feishu/callback`. The Feishu redirect allowlist also
+needs the exact workbench page URL that calls the H5 SDK. Callback query strings
+and credentials should stay out of proxy logs.
+
+Use a separate database for staging.
+
+### Migrate existing employee access
+
+Before switching deployments, back up the inventory database and take an employee
+snapshot from the old Puter install using a read-only account. The export keeps
+each actor UUID, so existing audit history and operation IDs continue to resolve.
+Use a restricted temporary file for review before importing to the target database.
+
+```sh
+umask 077
+node server/export-puter-employees.js > employee-bindings.json
+node server/import-feishu-employees.js < employee-bindings.json
+```
+
+The export uses `PUTER_DATABASE_URL`, `PUTER_INVENTORY_APP_UID`, and
+`INVENTORY_FEISHU_TENANT`. Only the export process connects to Puter.
+The import uses the target `INVENTORY_SHARED_DB` and the expected
+`INVENTORY_FEISHU_TENANT`. Its manifest is
+`{"tenant":"...","employees":[{"openId":"ou_...","actorId":"...","enabled":true}]}`.
+Import rejects conflicting actor IDs. Set `enabled` to `false` on a stored binding
+to revoke its inventory sessions. New employees need a confirmed Feishu open ID
+for this app and a unique inventory actor ID before the administrator imports them.
 
 ## License
 

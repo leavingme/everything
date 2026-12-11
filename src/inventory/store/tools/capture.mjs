@@ -6,15 +6,22 @@ export async function capture(browser, base, root) {
     colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-US', timezoneId: 'America/Vancouver' });
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(CAPTURE_TIME));
-  await page.addInitScript(data => {
-    if (!localStorage.getItem('store-assets-seeded')) {
-      localStorage.setItem('inventory:theme', 'light');
-      for (const [key, value] of Object.entries(data)) {
-        localStorage.setItem(`puter-mock:kv:inv:${key}:${key === 'products' ? 'v2' : 'v1'}`, JSON.stringify(value));
-      }
-      localStorage.setItem('store-assets-seeded', 'yes');
-    }
-  }, sampleData());
+  await page.addInitScript(() => {
+    localStorage.setItem('inventory:theme', 'light');
+    localStorage.setItem('inventory.display-language', 'en');
+  });
+  const login = await page.request.get(`${base}/api/feishu/login?as=alice`, { maxRedirects: 0 });
+  if (login.status() !== 303 || login.headers()['x-inventory-fixture-storage'] !== 'memory' ||
+      !login.headers()['set-cookie']?.startsWith('inventory-demo=')) {
+    throw new Error('Start the shared inventory loopback preview with an in-memory database before capturing sample data.');
+  }
+  const seed = await page.request.post(`${base}/api/shared-inventory/commit`, { data: {
+    id: crypto.randomUUID(),
+    changes: Object.entries(sampleData()).map(([name, value]) => ({
+      key: `inv:${name}:${name === 'products' ? 'v2' : 'v1'}`, patch: { value },
+    })),
+  } });
+  if (!seed.ok()) throw new Error('Unable to seed the shared preview for asset capture.');
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const assets = {};
@@ -22,7 +29,7 @@ export async function capture(browser, base, root) {
   await mkdir(dir, { recursive: true });
   async function go(route, width = 380, height = 5000) {
     await page.setViewportSize({ width, height });
-    await page.goto(`${base}/mock.html#/${route}`);
+    await page.goto(`${base}/#/${route}`);
     await page.waitForSelector('.view-title');
     await page.evaluate(() => document.fonts.ready);
     // Capture-only hygiene. No changes to the app's fonts, layout, colour, or icons.
@@ -44,7 +51,7 @@ export async function capture(browser, base, root) {
     assets[name] = { width: clip.width, height: clip.height, text: await locator.innerText() };
   }
   await go('', 1120, 727);
-  await page.evaluate(() => { window.__inv.store.user.username = 'Alex Morgan'; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  await page.evaluate(() => { window.__inv.store.user.displayName = 'Alex Morgan'; window.dispatchEvent(new HashChangeEvent('hashchange')); });
   // Remount the real app shell to reflect the fictional signed-in account.
   await page.evaluate(async () => {
     const { mountShell } = await import('/src/ui/shell.js');

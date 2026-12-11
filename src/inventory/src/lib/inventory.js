@@ -164,7 +164,7 @@ function matches(hay, needle) {
  * Archived products are hidden unless asked for, either by the
  * 'archived' status or by `archived: 'only' | 'all'`.
  */
-export function filterProducts(products, { query = '', status = '', locationId = '', supplierId = '', category = '', archived = 'active', runningOut = null, now = Date.now() } = {}, defaultLow = DEFAULT_LOW_STOCK) {
+export function filterProducts(products, { query = '', status = '', locationId = '', supplierId = '', category = '', brand = '', archived = 'active', runningOut = null, now = Date.now() } = {}, defaultLow = DEFAULT_LOW_STOCK) {
   const q = query.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const onlyArchived = status === 'archived' || archived === 'only';
   const statusFilter = status === 'archived' ? '' : status;
@@ -173,7 +173,8 @@ export function filterProducts(products, { query = '', status = '', locationId =
     // Shelf codes are searched like every other code on the product:
     // "A3" is how someone standing at the shelf asks what's on it.
     if (q && !(matches(p.name, q) || matches(p.sku, q) || matches(p.barcode, q)
-      || matches(p.category, q) || Object.values(binMap(p)).some((code) => matches(code, q)))) return false;
+      || matches(p.category, q) || matches(p.brand, q) || matches(p.englishName, q)
+      || matches(p.specification, q) || Object.values(binMap(p)).some((code) => matches(code, q)))) return false;
     if (statusFilter === 'expiring') {
       if (!isExpiring(p, { now })) return false;
     } else if (statusFilter === 'cover') {
@@ -196,6 +197,7 @@ export function filterProducts(products, { query = '', status = '', locationId =
     if (locationId && !isAtLocation(p, bucketKey(locationId))) return false;
     if (supplierId && p.supplierId !== supplierId) return false;
     if (category && (p.category || '') !== category) return false;
+    if (brand && (p.brand || '') !== brand) return false;
     return true;
   });
 }
@@ -245,6 +247,40 @@ export function categoriesOf(products) {
 }
 
 const skuKey = (sku) => String(sku ?? '').trim().toLowerCase();
+
+/**
+ * Flag ambiguous identities before any SKU-based writes. Matching SKU
+ * rows remain valid for receiving when they describe the same product.
+ */
+export function importSkuConflicts(existing, drafts, mode) {
+  const matches = new Map();
+  for (const product of existing) {
+    const key = skuKey(product.sku);
+    if (key) matches.set(key, [...(matches.get(key) ?? []), product]);
+  }
+  const seen = new Map();
+  const conflicts = new Set();
+  for (const draft of drafts) {
+    const key = skuKey(draft.sku);
+    if (!key) continue;
+    const products = matches.get(key) ?? [];
+    const previous = seen.get(key);
+    const differs = (a, b, field) => a?.[field] && b?.[field] && skuKey(a[field]) !== skuKey(b[field]);
+    if (products.length > 1 || ['brand', 'specification'].some((field) =>
+      differs(products[0], draft, field) || differs(previous, draft, field))
+      || differs(previous, draft, 'name')
+      || (previous && mode === 'update' && (previous.partialStock || draft.partialStock))) {
+      conflicts.add(draft.sku);
+    }
+    seen.set(key, {
+      name: previous?.name || draft.name,
+      brand: previous?.brand || draft.brand,
+      specification: previous?.specification || draft.specification,
+      partialStock: previous?.partialStock || draft.partialStock,
+    });
+  }
+  return [...conflicts];
+}
 
 /**
  * Merge import drafts into existing products.
@@ -327,9 +363,13 @@ function applyDraft(target, d, mode) {
     // In add mode a second row for the same SKU tops the product up again,
     // so its buckets accumulate rather than replace.
     target.stockByName = mode === 'add' && target.stockByName ? [...target.stockByName, ...list] : list;
-    target.stockMode = mode === 'add' ? 'add' : 'set';
+    target.stockMode = mode === 'add' ? 'add' : (d.partialStock ? 'patch' : 'set');
   }
 
+  for (const key of ['brand', 'englishName', 'specification']) {
+    if (d[key] !== undefined && (mode !== 'add' || d[key])) target[key] = d[key];
+  }
+  if (d.importSource) target.importSource = d.importSource;
   if (mode === 'add') {
     target.quantity = (Number(target.quantity) || 0) + (Number(d.quantity) || 0);
     // A receiving list often carries only SKU and quantity; keep existing
@@ -354,7 +394,7 @@ function applyDraft(target, d, mode) {
       name: d.name,
       barcode: d.barcode,
       category: d.category,
-      quantity: d.quantity,
+      quantity: d.partialStock ? undefined : d.quantity,
       cost: d.cost,
       price: d.price,
       lowStock: d.lowStock,

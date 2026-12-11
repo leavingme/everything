@@ -51,6 +51,9 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
 
   const f = {
     name: el('input.input', { required: true, maxLength: 120, value: seed.name || '', placeholder: 'e.g. Wireless Mouse M310' }),
+    brand: el('input.input', { maxLength: 60, value: seed.brand || '' }),
+    englishName: el('input.input', { maxLength: 120, value: seed.englishName || '' }),
+    specification: el('input.input', { maxLength: 80, value: seed.specification || '' }),
     sku: el('input.input', { ...CODE_FIELD, maxLength: 60, value: seed.sku || '', placeholder: 'e.g. WM-M310' }),
     barcode: el('input.input', {
       ...CODE_FIELD,
@@ -873,6 +876,9 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         sku,
         barcode,
         category: f.category.value.trim(),
+        brand: f.brand.value.trim(),
+        englishName: f.englishName.value.trim(),
+        specification: f.specification.value.trim(),
         unit,
         packSize: f.packSize.value.trim() === '' ? 0 : Math.max(0, roundQty(f.packSize.valueAsNumber, unit)),
         packName: f.packName.value.trim(),
@@ -932,6 +938,11 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     el('div.field-grid', {},
       field('SKU', f.sku, { error: skuErr, hint: t("ui.used_to_match_rows_on_csv_import") }),
       field(t("ui.category"), f.category)
+    ),
+    field(t('product.englishName'), f.englishName),
+    el('div.field-grid', {},
+      field(t('product.brand'), f.brand),
+      field(t('product.specification'), f.specification)
     ),
     field(t("ui.barcode"), el('div.input-with-action', {}, f.barcode, el('button.icon-btn', {
       type: 'button',
@@ -1198,7 +1209,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   /* What the sheet held when it opened; anything else is unsaved work
      the scrim, Escape, or the close button must not throw away silently. */
   const state = () => JSON.stringify([
-    f.name.value, f.sku.value, f.barcode.value, f.category.value, f.unit.value,
+    f.name.value, f.brand.value, f.englishName.value, f.specification.value, f.sku.value, f.barcode.value, f.category.value, f.unit.value,
     f.quantity.value, f.cost.value, f.price.value, f.lowStock.value, f.reorderQty.value,
     f.packSize.value, f.packName.value, f.trackExpiry.checked,
     f.location.value, f.supplier.value, f.notes.value,

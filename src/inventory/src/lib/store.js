@@ -79,8 +79,8 @@ import { uid, round2, dateStamp } from './util.js';
 import { kvGet, kvDel, kvSetConfirmed } from './cloud.js';
 import { Persistence } from './persistence.js';
 import { SharedPersistence } from './shared-persistence.js';
-import { sharedInventory } from './shared-api.js';
-import { DEFAULT_LOW_STOCK, mergeImport, importedStock, inventoryStats } from './inventory.js';
+import { sharedInventory, sharedJson } from './shared-api.js';
+import { DEFAULT_LOW_STOCK, mergeImport, importedStock, importSkuConflicts, inventoryStats } from './inventory.js';
 import { upsertSnapshot, sameSnapshot } from './reports.js';
 import { buildBackup, backupCounts, validateBackup } from './backup.js';
 import { monthKey, mergeEntries, isRemovalReason } from './activity.js';
@@ -249,7 +249,8 @@ class Store extends EventTarget {
       this.#persistence.read(KV.takeout),
       this.#persistence.read(KV.snapshots),
       this.#persistence.read(KV.backups),
-      puter.auth.getUser().catch(() => null),
+      sharedInventory ? sharedJson('/session').then(({ actor }) => ({ username: actor, displayName: actor }))
+        : puter.auth.getUser().catch(() => null),
     ]);
     this.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
     this.products = Array.isArray(products) ? products.map(migrateProduct) : [];
@@ -264,10 +265,12 @@ class Store extends EventTarget {
     this.takeout = takeout && Array.isArray(takeout.lines) ? takeout : null;
     this.snapshots = Array.isArray(snapshots) ? snapshots : [];
     this.backups = Array.isArray(backups) ? backups : [];
-    const profile = user && typeof puter.auth.getProfile === 'function'
+    const profile = !sharedInventory && user && typeof puter.auth.getProfile === 'function'
       ? await puter.auth.getProfile().catch(() => null)
       : null;
-    this.user = user ? { ...user, displayName: profile?.displayName?.trim() || '' } : null;
+    this.user = user ? {
+      ...user, displayName: sharedInventory ? user.displayName : profile?.displayName?.trim() || '',
+    } : null;
     this.#overflow = [];
     this.#archiveCache.clear();
 
@@ -539,6 +542,9 @@ class Store extends EventTarget {
       sku: String(data.sku || '').trim(),
       barcode: String(data.barcode || '').trim(),
       category: String(data.category || '').trim(),
+      brand: String(data.brand || '').trim(),
+      englishName: String(data.englishName || '').trim(),
+      specification: String(data.specification || '').trim(),
       unit: normalizeUnit(data.unit),
       packSize: Math.max(0, Number(data.packSize) || 0),
       packName: String(data.packName || '').trim(),
@@ -2772,7 +2778,7 @@ class Store extends EventTarget {
   /**
    * Put imported amounts into buckets. `list` is [{ name, qty }] with an
    * empty name meaning the product's own location; 'set' replaces the
-   * whole map, 'add' tops each bucket up.
+   * whole map, 'patch' replaces named buckets, and 'add' tops them up.
    */
   #applyImportedStock(p, list, mode = 'set') {
     if (!list?.length) return;
@@ -2793,11 +2799,11 @@ class Store extends EventTarget {
     }
     for (const entry of list) {
       const amount = Number(entry.qty) || 0;
-      if (amount <= 0) continue;
+      if (amount <= 0 && mode !== 'patch') continue;
       const key = entry.unassigned
         ? UNASSIGNED
         : (entry.name ? this.#ensureLocation(entry.name) : (p.locationId || UNASSIGNED));
-      this.#setStock(p, key, stockAt(p, key) + amount);
+      this.#setStock(p, key, mode === 'patch' ? amount : stockAt(p, key) + amount);
     }
     // Imported quantities carry no dates; tracked products keep their
     // lots resized to the new buckets (growth undated, shrinkage FEFO).
@@ -2838,6 +2844,8 @@ class Store extends EventTarget {
   }
 
   async #applyImport(drafts, mode = 'update') {
+    const conflicts = importSkuConflicts(this.products, drafts, mode);
+    if (conflicts.length) throw new Error(`Conflicting SKUs: ${conflicts.join(', ')}`);
     await this.saveSnapshot('import');
     const { created, updated, skipped } = mergeImport(this.products, drafts, mode);
     const now = Date.now();
@@ -2849,6 +2857,10 @@ class Store extends EventTarget {
         sku: d.sku || '',
         barcode: d.barcode || '',
         category: d.category || '',
+        brand: d.brand || '',
+        englishName: d.englishName || '',
+        specification: d.specification || '',
+        ...(d.importSource && { importSource: d.importSource }),
         unit: normalizeUnit(d.unit),
         packSize: Math.max(0, Number(d.packSize) || 0),
         packName: String(d.packName || '').trim(),
@@ -2900,7 +2912,12 @@ class Store extends EventTarget {
     }
 
     if (created.length || updated.length) {
-      this.#log({ kind: 'import', name: `${created.length} added, ${updated.length} updated`, quantity: null });
+      this.#log({
+        kind: 'import',
+        name: `${created.length} added, ${updated.length} updated`,
+        quantity: null,
+        ...(drafts[0]?.importSource?.file && { note: drafts[0].importSource.file }),
+      });
     }
     this.#emit();
     await this.#saveStock([

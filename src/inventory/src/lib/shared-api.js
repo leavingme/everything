@@ -1,10 +1,9 @@
-export const sharedInventory = import.meta.env?.VITE_INVENTORY_SHARED === '1';
+export const sharedInventory = typeof __INVENTORY_SHARED__ === 'undefined'
+  ? import.meta.env?.VITE_INVENTORY_SHARED === '1' : __INVENTORY_SHARED__;
 const api = '/api/shared-inventory';
 
 export async function sharedRequest(path, { method = 'GET', body, contentType } = {}) {
-  const token = globalThis.puter?.authToken;
-  if (!token) throw new Error('请先使用飞书登录。');
-  const headers = { Authorization: 'Bearer ' + token };
+  const headers = {};
   if (contentType) headers['Content-Type'] = contentType;
   const send = () => fetch(api + path, { method, headers, body, cache: 'no-store', redirect: 'error' });
   let response;
@@ -18,6 +17,7 @@ export async function sharedRequest(path, { method = 'GET', body, contentType } 
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
     const error = new Error(detail.message || '共享库存请求失败，请检查连接后重试。');
+    error.status = response.status;
     error.code = detail.code;
     throw error;
   }

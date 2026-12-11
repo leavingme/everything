@@ -1,0 +1,157 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createFeishuAuth, importEmployees } from '../server/feishu-auth.js';
+import { createSharedInventory } from '../server/shared-inventory.js';
+
+const origin = 'https://inventory.example';
+const tenant = 'hengtai-fixture';
+const actorId = '14959b27-3ae1-467c-bf96-6cf259c2a028';
+const companyEmployee = { openId: 'ou_alice', actorId, enabled: true };
+const api = '/api/shared-inventory';
+const authApi = '/api/feishu';
+let directory, database, base, server, inventory, auth, provider;
+
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'inventory-feishu-test-'));
+  database = join(directory, 'inventory.db');
+  importEmployees({ database, tenant, employees: [companyEmployee] });
+  const profiles = new Map([
+    ['alice', { tenant_key: tenant, open_id: 'ou_alice', name: 'Alice' }],
+    ['safari', { tenant_key: tenant, open_id: 'ou_alice', name: 'Alice' }],
+    ['external', { tenant_key: 'external', open_id: 'ou_alice' }],
+    ['ungranted', { tenant_key: tenant, open_id: 'ou_ungranted' }],
+  ]);
+  const used = new Set();
+  provider = vi.fn(async (url, options) => {
+    if (url.endsWith('/oauth/token')) {
+      const { code } = JSON.parse(options.body);
+      if (used.has(code) || !profiles.has(code)) return Response.json({ code: 20074 }, { status: 400 });
+      used.add(code);
+      return Response.json({ code: 0, access_token: 'token-' + code });
+    }
+    const key = options.headers.Authorization.slice('Bearer token-'.length);
+    return Response.json({ code: 0, data: profiles.get(key) });
+  });
+  auth = createFeishuAuth({ database, tenant, appId: 'cli_fixture', appSecret: 'fixture-secret', origin, request: provider });
+  inventory = createSharedInventory({ database, tenant, identifyRequest: auth.identifyRequest });
+  server = createServer(async (req, res) => {
+    if (await auth.handle(req, res) || await inventory.handle(req, res)) return;
+    res.writeHead(404).end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+
+afterEach(async () => {
+  await new Promise(resolve => server.close(resolve));
+  auth.close();
+  inventory.close();
+  rmSync(directory, { recursive: true, force: true });
+});
+
+const send = (path, { method = 'GET', cookie, from = origin, body } = {}) =>
+  fetch(base + path, {
+    method,
+    redirect: 'manual',
+    headers: { Origin: from, ...(cookie && { Cookie: cookie }), ...(body && { 'Content-Type': 'application/json' }) },
+    ...(body && { body: JSON.stringify(body) }),
+  });
+const exchange = (code, extra) => send(authApi + '/inventory-session', { method: 'POST', body: { code }, ...extra });
+const getCookie = (response, key) => response.headers.getSetCookie().find(cookie => cookie.startsWith(key + '='))?.split(';')[0];
+
+it('logs in inside Feishu and audits stock writes using the imported historical actor ID', async () => {
+  expect((await send(api + '/session')).status).toBe(401);
+  const response = await exchange('alice');
+  expect(response.status).toBe(204);
+  expect(response.headers.getSetCookie()[0]).toContain('; Secure; HttpOnly; SameSite=Lax;');
+  const cookie = getCookie(response, '__Host-inventory-session');
+  const tokenBody = JSON.parse(provider.mock.calls[0][1].body);
+  expect(tokenBody).not.toHaveProperty('redirect_uri');
+  expect(await (await send(api + '/session', { cookie })).json()).toEqual({ actor: 'Alice' });
+
+  const body = { id: randomUUID(), changes: [{ key: 'inv:products:v1', patch: { value: [{ id: 'item', quantity: 3 }] } }], actor: 'spoofed' };
+  expect((await send(api + '/commit', { method: 'POST', cookie, body, from: 'https://external.example' })).status).toBe(403);
+  expect((await send(api + '/commit', { method: 'POST', cookie, body })).status).toBe(200);
+  expect((await send(api + '/commit', { method: 'POST', cookie, body })).status).toBe(200);
+  expect(await (await send(api + '/values', { cookie })).json()).toMatchObject({ values: { 'inv:products:v1': [{ id: 'item', quantity: 3 }] } });
+  expect((await (await send(api + '/audit', { cookie })).json()).map(row => row.actor)).toEqual(['Alice']);
+  const db = new DatabaseSync(database);
+  expect(db.prepare('SELECT actor FROM inventory_audit').get().actor).toBe(actorId);
+  expect(db.prepare('SELECT token_hash FROM inventory_session').get().token_hash).not.toBe(cookie.split('=')[1]);
+  db.close();
+
+  expect((await exchange('alice')).status).toBe(401);
+  expect((await send(authApi + '/logout', { method: 'POST', cookie, from: 'https://external.example' })).status).toBe(403);
+  expect((await send(authApi + '/logout', { method: 'POST', cookie })).status).toBe(204);
+  expect((await send(api + '/session', { cookie })).status).toBe(401);
+});
+
+it('rejects external tenants, ungranted employees and cross-origin login', async () => {
+  expect((await exchange('alice', { from: 'https://external.example' })).status).toBe(403);
+  expect(provider).not.toHaveBeenCalled();
+  for (const code of ['external', 'ungranted']) {
+    const response = await exchange(code);
+    expect(response.status).toBe(403);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  }
+});
+
+it('binds browser OAuth to a one-use state cookie and PKCE challenge', async () => {
+  const launch = await send(authApi + '/login');
+  expect(launch.status).toBe(303);
+  const authorize = new URL(launch.headers.get('Location'));
+  expect(authorize.origin).toBe('https://accounts.feishu.cn');
+  expect(authorize.searchParams.get('client_id')).toBe('cli_fixture');
+  expect(authorize.searchParams.get('redirect_uri')).toBe(origin + authApi + '/callback');
+  expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+  const state = authorize.searchParams.get('state');
+  const cookie = getCookie(launch, '__Host-inventory-oauth');
+  const callback = authApi + '/callback?code=safari&state=' + state;
+  expect((await send(callback)).headers.get('Location')).toBe('/?login=failed');
+  expect(provider).not.toHaveBeenCalled();
+  const accepted = await send(callback, { cookie });
+  expect(accepted.headers.get('Location')).toBe('/');
+  const payload = JSON.parse(provider.mock.calls[0][1].body);
+  expect(payload.redirect_uri).toBe(origin + authApi + '/callback');
+  expect(createHash('sha256').update(payload.code_verifier).digest('base64url')).toBe(authorize.searchParams.get('code_challenge'));
+  expect((await send(api + '/session', { cookie: getCookie(accepted, '__Host-inventory-session') })).status).toBe(200);
+  expect((await send(callback, { cookie })).headers.get('Location')).toBe('/?login=failed');
+  expect(provider).toHaveBeenCalledTimes(2);
+});
+
+it('checks the employee grant on each request and rolls back a conflicting import', async () => {
+  const cookie = getCookie(await exchange('alice'), '__Host-inventory-session');
+  const another = { openId: 'ou_another', actorId: 'another', enabled: true };
+  importEmployees({ database, tenant, employees: [another] });
+  expect(() => importEmployees({ database, tenant, employees: [
+    { ...companyEmployee, enabled: false },
+    { ...another, actorId: 'reassigned' },
+  ] })).toThrow();
+  expect((await send(api + '/session', { cookie })).status).toBe(200);
+  importEmployees({ database, tenant, employees: [{ ...companyEmployee, enabled: false }] });
+  expect((await send(api + '/session', { cookie })).status).toBe(401);
+  importEmployees({ database, tenant, employees: [companyEmployee] });
+  expect((await send(api + '/session', { cookie })).status).toBe(401);
+});
+
+it('recognizes an operation from the legacy audit log under the migrated actor ID', async () => {
+  const operation = randomUUID();
+  const key = 'inv:products:v1';
+  const changes = [{ key, patch: { value: [{ id: 'item', quantity: 3 }] } }];
+  const db = new DatabaseSync(database);
+  db.prepare('INSERT INTO inventory_audit VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    42, tenant, operation, actorId, 'Old display name', '2026-12-01T00:00:00Z',
+    'commit', JSON.stringify([key]), JSON.stringify(changes),
+  );
+  db.close();
+  const cookie = getCookie(await exchange('alice'), '__Host-inventory-session');
+  const response = await send(api + '/commit', { method: 'POST', cookie, body: { id: operation, changes } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ sequence: 42 });
+  expect((await (await send(api + '/audit', { cookie })).json()).map(row => row.actor)).toEqual(['Old display name']);
+});
