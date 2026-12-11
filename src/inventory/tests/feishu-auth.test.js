@@ -50,7 +50,10 @@ beforeEach(async () => {
     const key = options.headers.Authorization.slice('Bearer token-'.length);
     return Response.json({ code: 0, data: profiles.get(key) });
   });
-  auth = createFeishuAuth({ database, tenant, appId: 'cli_fixture', appSecret: 'fixture-secret', origin, request: provider });
+  auth = createFeishuAuth({
+    database, tenant, appId: 'cli_fixture', appSecret: 'fixture-secret', origin,
+    fallbackCompanyName: '恒泰', request: provider,
+  });
   inventory = createSharedInventory({ database, tenant, identifyRequest: auth.identifyRequest, companyName: auth.companyName });
   server = createServer(async (req, res) => {
     if (await auth.handle(req, res) || await inventory.handle(req, res)) return;
@@ -126,13 +129,16 @@ it('returns only the verified company name after login and shares the lookup acr
   expect(provider.mock.calls.filter(([url]) => url.endsWith('/tenant/v2/tenant/query'))).toHaveLength(1);
 });
 
-it('leaves the label empty when Feishu returns a different tenant', async () => {
+it.each([
+  ['returns a different tenant', { code: 0, data: { tenant: { tenant_key: 'external', name: 'Outside Company' } } }, 200],
+  ['denies access to company information', { code: 99991672 }, 400],
+])('uses the configured company name when Feishu %s', async (_, payload, status) => {
   const cookie = getCookie(await exchange('alice'), '__Host-inventory-session');
   const request = provider.getMockImplementation();
   provider.mockImplementation((url, options) => url.endsWith('/tenant/v2/tenant/query')
-    ? Response.json({ code: 0, data: { tenant: { tenant_key: 'external', name: 'Outside Company' } } })
+    ? Response.json(payload, { status })
     : request(url, options));
-  expect(await (await send(api + '/company', { cookie })).json()).toEqual({ name: '' });
+  expect(await (await send(api + '/company', { cookie })).json()).toEqual({ name: '恒泰' });
   expect((await send(api + '/session', { cookie })).status).toBe(200);
 });
 

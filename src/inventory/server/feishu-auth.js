@@ -129,7 +129,7 @@ export function importEmployees({ database, tenant, employees }) {
   }
 }
 
-export function createFeishuAuth({ database, tenant, appId, appSecret, origin, request = fetch }) {
+export function createFeishuAuth({ database, tenant, appId, appSecret, origin, fallbackCompanyName = '', request = fetch }) {
   if (!database || !tenant || !/^cli_[a-z0-9]+$/.test(appId || '') || !appSecret || !origin) {
     throw new Error('Set the inventory database, tenant, HTTPS origin and Feishu app credentials.');
   }
@@ -202,8 +202,8 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
   async function companyName() {
     if (cachedCompany?.refreshAt > now()) return cachedCompany.name;
     return companyRequest ??= fetchCompanyName().catch(() => '').then((name) => {
-      cachedCompany = { name, refreshAt: now() + (name ? 3600 : 60) };
-      return name;
+      cachedCompany = { name: name || fallbackCompanyName, refreshAt: now() + (name ? 3600 : 60) };
+      return cachedCompany.name;
     }).finally(() => { companyRequest = undefined; });
   }
 
