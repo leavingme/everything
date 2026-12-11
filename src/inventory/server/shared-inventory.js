@@ -105,7 +105,7 @@ function imageType(bytes) {
   throw invalid('不支持的图片格式。');
 }
 
-export function createSharedInventory({ database, tenant, identify, identifyRequest, canAccess = () => true }) {
+export function createSharedInventory({ database, tenant, identify, identifyRequest, canAccess = () => true, companyName = () => '' }) {
   if (!tenant || typeof (identifyRequest ?? identify) !== 'function') {
     throw new Error('Shared inventory requires a configured tenant and identity verifier.');
   }
@@ -197,6 +197,8 @@ export function createSharedInventory({ database, tenant, identify, identifyRequ
       const key = url.searchParams.get('key');
       if (req.method === 'GET' && path === '/session') {
         json(res, 200, { actor: actor.name });
+      } else if (req.method === 'GET' && path === '/company') {
+        json(res, 200, { name: await companyName() });
       } else if (req.method === 'GET' && path === '/values') {
         const rows = allValues.all(tenant, 'inv:backup:%', 'inv:activity:v1:%');
         json(res, 200, { values: Object.fromEntries(rows.map(({ key, value }) => [key, JSON.parse(value)])) });

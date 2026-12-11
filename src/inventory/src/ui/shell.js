@@ -1,7 +1,7 @@
-import { language, t } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
 import { el, clear } from './dom.js';
 import { icon } from './icons.js';
-import { sharedInventory } from '../lib/shared-api.js';
+import { sharedInventory, sharedJson } from '../lib/shared-api.js';
 import { store } from '../lib/store.js';
 import { onOrderQty, reorderAlerts } from '../lib/reorder.js';
 import { demandRates } from '../lib/demand.js';
@@ -63,16 +63,23 @@ const ROUTES = [
 export function mountShell(appRoot) {
   const sampleBanner = el('div');
   const viewWrap = el('div');
-  const sharedToolbar = sharedInventory ? el('div.main-inner', {},
-    el('div.toolbar', {},
-      el('span.grow', {}, language === 'zh-CN' ? '公司共享库存' : t("shell.companyInventory")),
-      el('button.btn.btn-ghost', { type: 'button', onclick: () => location.reload() },
-        language === 'zh-CN' ? '刷新库存' : t("shell.refreshInventory")),
-    ),
-  ) : null;
   /* tabindex -1: navigation moves focus here — see renderRoute. */
-  const main = el('main.main', { id: 'main', tabindex: -1 }, sharedToolbar, sampleBanner, viewWrap);
+  const main = el('main.main', { id: 'main', tabindex: -1 }, sampleBanner, viewWrap);
   let currentView = null;
+
+  const company = sharedInventory ? sharedJson('/company').then(({ name }) => name).catch(() => '') : null;
+
+  function companyLabel() {
+    if (!company) return null;
+    const label = el('div.company-name', { hidden: true });
+    company.then((name) => {
+      if (!name) return;
+      label.textContent = name;
+      label.title = name;
+      label.hidden = false;
+    });
+    return label;
+  }
 
   /* Sample-data banner: always visible while exploring, one-tap wipe. */
   function renderSampleBanner() {
@@ -154,9 +161,12 @@ export function mountShell(appRoot) {
   const sidebarNav = el('div', { style: { display: 'contents' } });
   const isMac = /Mac|iP/.test(navigator.platform || '');
   const sidebar = el('nav.sidebar', { 'aria-label': t("ui.main_navigation") },
-    el('div.brand', {},
-      el('img', { src: './icon-192.png', width: 30, height: 30, alt: '' }),
-      t("nav.inventory")
+    el('div.sidebar-brand', {},
+      el('div.brand', {},
+        el('img', { src: './icon-192.png', width: 30, height: 30, alt: '' }),
+        t("nav.inventory"),
+      ),
+      companyLabel(),
     ),
     el('button.sidebar-search', {
       type: 'button',
@@ -168,6 +178,11 @@ export function mountShell(appRoot) {
     ),
     sidebarNav,
     el('div.sidebar-spacer'),
+    sharedInventory ? el('button.nav-item.sidebar-refresh', {
+      type: 'button',
+      html: icon('rotateCcw', 21, 1.8),
+      onclick: () => location.reload(),
+    }, t("shell.refreshInventory")) : null,
     el('button.btn.btn-primary.sidebar-add', {
       html: icon('plus', 17, 2.2),
       onclick: () => openProductForm(),
@@ -238,7 +253,11 @@ export function mountShell(appRoot) {
       navBadge(r),
       el('span', { html: icon('chevR', 18), style: { color: 'var(--ink-3)' } })
     )));
-    const modal = openModal({ title: t("ui.more"), content });
+    if (sharedInventory) content.append(el('button.item-row', { type: 'button', onclick: () => location.reload() },
+      el('span.item-ic', { html: icon('rotateCcw', 18) }),
+      el('div.grow', {}, el('div.title', {}, t("shell.refreshInventory"))),
+    ));
+    const modal = openModal({ title: t("ui.more"), content: el('div', {}, companyLabel(), content) });
   }
 
   function renderRoute({ moveFocus = false } = {}) {

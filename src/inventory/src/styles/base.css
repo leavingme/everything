@@ -103,6 +103,7 @@ body.has-bulk-bar .main {
   overflow-y: auto;
 }
 
+.sidebar-brand { padding: 4px 10px 16px; }
 .brand {
   display: flex;
   align-items: center;
@@ -110,9 +111,21 @@ body.has-bulk-bar .main {
   font-weight: 650;
   font-size: 16px;
   letter-spacing: -0.01em;
-  padding: 4px 10px 16px;
 }
 .brand img { border-radius: 8px; }
+.company-name {
+  margin-bottom: 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.sidebar-brand .company-name {
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .nav-item {
   display: flex;
@@ -128,6 +141,7 @@ body.has-bulk-bar .main {
 .nav-item:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
 .nav-item.active { background: var(--accent-wash); color: var(--accent-text); font-weight: 600; }
 .nav-item span:first-of-type { flex: 1; }
+.sidebar-refresh { border: 0; background: none; cursor: pointer; text-align: left; }
 
 .nav-badge {
   min-width: 19px;

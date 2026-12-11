@@ -16,6 +16,7 @@ export function sharedInventoryFixtures() {
       const inventory = createSharedInventory({
         database,
         tenant,
+        companyName: () => '恒泰（测试）',
         identifyRequest: (req) => {
           const token = /(?:^|;\s*)inventory-demo=(inventory-demo-[a-z]+)(?:;|$)/.exec(req.headers.cookie || '')?.[1];
           return accounts.get(token);

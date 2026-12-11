@@ -6,6 +6,7 @@ const oauthStart = 'https://accounts.feishu.cn/open-apis/authen/v1/authorize';
 const oauthToken = 'https://open.feishu.cn/open-apis/authen/v2/oauth/token';
 const userInfoUrl = 'https://open.feishu.cn/open-apis/authen/v1/user_info';
 const tenantTokenUrl = 'https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal';
+const tenantInfoUrl = 'https://open.feishu.cn/open-apis/tenant/v2/tenant/query';
 const ticketUrl = 'https://open.feishu.cn/open-apis/jssdk/ticket/get';
 const sessionCookie = '__Host-inventory-session';
 const loginCookie = '__Host-inventory-oauth';
@@ -161,7 +162,7 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
   async function providerJson(endpoint, options, rejectedStatus) {
     let response, data;
     try {
-      response = await request(endpoint, { ...options, signal: AbortSignal.timeout(8000), redirect: 'error' });
+      response = await request(endpoint, { signal: AbortSignal.timeout(8000), ...options, redirect: 'error' });
       data = await response.json();
     } catch {
       throw failure(502, 'feishu_unavailable');
@@ -173,16 +174,44 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
     return data;
   }
 
-  let cachedTicket;
-  let ticketRequest;
-
-  async function fetchScanTicket() {
+  async function fetchTenantToken(signal = AbortSignal.timeout(8000)) {
     const { tenant_access_token: token } = await providerJson(tenantTokenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
+      signal,
     }, 502);
     if (typeof token !== 'string' || !token) throw failure(502, 'feishu_unavailable');
+    return token;
+  }
+
+  let cachedCompany;
+  let companyRequest;
+
+  async function fetchCompanyName() {
+    const signal = AbortSignal.timeout(3000);
+    const token = await fetchTenantToken(signal);
+    const { data } = await providerJson(tenantInfoUrl, {
+      headers: { Authorization: 'Bearer ' + token },
+      signal,
+    }, 502);
+    const company = data?.tenant;
+    return company?.tenant_key === tenant && typeof company.name === 'string' ? company.name.trim() : '';
+  }
+
+  async function companyName() {
+    if (cachedCompany?.refreshAt > now()) return cachedCompany.name;
+    return companyRequest ??= fetchCompanyName().catch(() => '').then((name) => {
+      cachedCompany = { name, refreshAt: now() + (name ? 3600 : 60) };
+      return name;
+    }).finally(() => { companyRequest = undefined; });
+  }
+
+  let cachedTicket;
+  let ticketRequest;
+
+  async function fetchScanTicket() {
+    const token = await fetchTenantToken();
     const { data } = await providerJson(ticketUrl, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -304,5 +333,5 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
     return true;
   }
 
-  return { handle, identifyRequest, close: () => db.close() };
+  return { handle, identifyRequest, companyName, close: () => db.close() };
 }

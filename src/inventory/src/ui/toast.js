@@ -65,7 +65,7 @@ export function toast(message, { icon: name = 'check', duration, action = null, 
      losing both the button and their focus to <body>. It re-checks
      until focus moves on; the action's own click still dismisses. */
   const expire = () => {
-    if (node.contains(document.activeElement)) { arm(1500); return; }
+    if (node.contains(node.ownerDocument.activeElement)) { arm(1500); return; }
     dismiss();
   };
   const arm = (t) => { clearTimeout(timer); timer = setTimeout(expire, t); };

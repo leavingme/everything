@@ -755,7 +755,6 @@
   "scanner.scannedReadyForTheNextOne": "Scanned {code}. Ready for the next one.",
   "scanner.orEnterTheCode": "Or enter the code",
   "scanner.lookUp": "Look up",
-  "shell.companyInventory": "Company inventory",
   "shell.refreshInventory": "Refresh inventory",
   "dashboard.atOrBelowThreshold": "At or below threshold",
   "dashboard.allAboveThresholds": "All above thresholds",

@@ -755,7 +755,6 @@
   "scanner.scannedReadyForTheNextOne": "已扫描 {code}，可以继续扫码。",
   "scanner.orEnterTheCode": "或输入编码",
   "scanner.lookUp": "查找",
-  "shell.companyInventory": "企业共享库存",
   "shell.refreshInventory": "刷新库存",
   "dashboard.atOrBelowThreshold": "库存已达预警线",
   "dashboard.allAboveThresholds": "库存均高于预警线",

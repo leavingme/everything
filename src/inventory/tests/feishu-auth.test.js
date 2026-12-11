@@ -37,6 +37,10 @@ beforeEach(async () => {
       expect(options.headers.Authorization).toBe('Bearer tenant-token');
       return Response.json({ code: 0, data: { ticket: 'test-ticket', expire_in: 7200 } });
     }
+    if (url.endsWith('/tenant/v2/tenant/query')) {
+      expect(options.headers.Authorization).toBe('Bearer tenant-token');
+      return Response.json({ code: 0, data: { tenant: { tenant_key: tenant, name: ' 恒泰测试公司 ' } } });
+    }
     if (url.endsWith('/oauth/token')) {
       const { code } = JSON.parse(options.body);
       if (used.has(code) || !profiles.has(code)) return Response.json({ code: 20074 }, { status: 400 });
@@ -47,7 +51,7 @@ beforeEach(async () => {
     return Response.json({ code: 0, data: profiles.get(key) });
   });
   auth = createFeishuAuth({ database, tenant, appId: 'cli_fixture', appSecret: 'fixture-secret', origin, request: provider });
-  inventory = createSharedInventory({ database, tenant, identifyRequest: auth.identifyRequest });
+  inventory = createSharedInventory({ database, tenant, identifyRequest: auth.identifyRequest, companyName: auth.companyName });
   server = createServer(async (req, res) => {
     if (await auth.handle(req, res) || await inventory.handle(req, res)) return;
     res.writeHead(404).end();
@@ -108,6 +112,28 @@ it('rejects external tenants, ungranted employees and cross-origin login', async
     expect(response.status).toBe(403);
     expect(response.headers.getSetCookie()).toEqual([]);
   }
+});
+
+it('returns only the verified company name after login and shares the lookup across requests', async () => {
+  expect((await send(api + '/company')).status).toBe(401);
+  expect(provider).not.toHaveBeenCalled();
+  const cookie = getCookie(await exchange('alice'), '__Host-inventory-session');
+  const responses = await Promise.all([send(api + '/company', { cookie }), send(api + '/company', { cookie })]);
+  for (const response of responses) {
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ name: '恒泰测试公司' });
+  }
+  expect(provider.mock.calls.filter(([url]) => url.endsWith('/tenant/v2/tenant/query'))).toHaveLength(1);
+});
+
+it('leaves the label empty when Feishu returns a different tenant', async () => {
+  const cookie = getCookie(await exchange('alice'), '__Host-inventory-session');
+  const request = provider.getMockImplementation();
+  provider.mockImplementation((url, options) => url.endsWith('/tenant/v2/tenant/query')
+    ? Response.json({ code: 0, data: { tenant: { tenant_key: 'external', name: 'Outside Company' } } })
+    : request(url, options));
+  expect(await (await send(api + '/company', { cookie })).json()).toEqual({ name: '' });
+  expect((await send(api + '/session', { cookie })).status).toBe(200);
 });
 
 it('binds browser OAuth to a one-use state cookie and PKCE challenge', async () => {

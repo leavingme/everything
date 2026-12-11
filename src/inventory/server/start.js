@@ -12,7 +12,7 @@ const {
 } = process.env;
 const appSecret = appSecretFile ? readFileSync(appSecretFile, 'utf8').trim() : process.env.INVENTORY_FEISHU_APP_SECRET;
 const auth = createFeishuAuth({ database, tenant, appId, appSecret, origin });
-const inventory = createSharedInventory({ database, tenant, identifyRequest: auth.identifyRequest });
+const inventory = createSharedInventory({ database, tenant, identifyRequest: auth.identifyRequest, companyName: auth.companyName });
 const server = createServer(async (req, res) => {
   if (await auth.handle(req, res) || await inventory.handle(req, res)) return;
   res.writeHead(404).end();
