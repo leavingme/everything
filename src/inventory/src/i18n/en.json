@@ -438,6 +438,7 @@
   "ui.filter_by_location": "Filter by location",
   "ui.filter_by_product": "Filter by product",
   "ui.filter_by_supplier": "Filter by supplier",
+  "ui.feishu_scanner_error_reference": "Could not open the Feishu scanner ({code}). Try again or enter the code below.",
   "ui.feishu_scanner_unavailable": "Could not open the Feishu scanner. Try again or enter the code below.",
   "ui.find_a_product_to_count": "Find a product to count",
   "ui.from": "From",

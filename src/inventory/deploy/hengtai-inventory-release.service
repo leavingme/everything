@@ -1,0 +1,11 @@
+[Unit]
+Description=Build and publish the Hengtai Inventory production branch
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Environment=HOME=/home/ubuntu
+ExecStart=/usr/local/libexec/hengtai-inventory/release-inventory.sh
+TimeoutStartSec=20min

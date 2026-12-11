@@ -54,3 +54,21 @@ it('leaves Safari outside the Feishu client flow', async () => {
   expect(feishuInventory).toBe(false);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it('reports only the numeric Feishu signing error and retries with a fresh signature', async () => {
+  fetch.mockImplementation(async () => Response.json({ appId: 'cli_testapp' }));
+  h5sdk.config = vi.fn()
+    .mockImplementationOnce(({ onFail }) => onFail({
+      errno: 2601002, errorCode: 333444, errorMessage: 'provider details with private ticket',
+    }))
+    .mockImplementationOnce(({ onSuccess }) => onSuccess());
+  tt.scanCode = vi.fn(({ success }) => success({ result: '0001234' }));
+
+  const { scanWithFeishu } = await import('../src/lib/feishu-session.js');
+  await expect(scanWithFeishu(() => true)).rejects.toMatchObject({
+    message: 'AUTH', reference: 'AUTH-333444',
+  });
+  expect(tt.scanCode).not.toHaveBeenCalled();
+  await expect(scanWithFeishu(() => true)).resolves.toBe('0001234');
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

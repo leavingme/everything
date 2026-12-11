@@ -438,6 +438,7 @@
   "ui.filter_by_location": "按地点筛选",
   "ui.filter_by_product": "按商品筛选",
   "ui.filter_by_supplier": "按供应商筛选",
+  "ui.feishu_scanner_error_reference": "无法打开飞书扫一扫（{code}）。请重试或在下方输入条码。",
   "ui.feishu_scanner_unavailable": "无法打开飞书扫一扫，请重试或在下方输入条码。",
   "ui.find_a_product_to_count": "查找待盘点商品",
   "ui.from": "来源",

@@ -124,6 +124,30 @@ On iOS and Android, open the workbench app and scan a product barcode, cancel an
 retry, then scan consecutive items in stocktake. Manual entry and keyboard-mode
 scanners are available in the scan dialog.
 
+### Automatic production releases on jp-node
+
+The systemd timer checks GitHub every minute after the previous check finishes.
+Pushes to `codex/inventory-zh-cn` are eligible for production. The job fetches the
+branch into a separate bare repository, runs the full test suite and build with
+Node.js 24, and checks the new container before switching Caddy. The job checks
+the public site and restores the prior routes if that check fails. Consecutive
+pushes can be included in the same release.
+
+Install or update the reviewed runner from this directory on jp-node:
+
+```sh
+sudo install -D -m 0755 deploy/release-inventory.sh /usr/local/libexec/hengtai-inventory/release-inventory.sh
+sudo install -m 0644 deploy/hengtai-inventory-release.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now hengtai-inventory-release.timer
+```
+
+Use `journalctl -u hengtai-inventory-release.service` to inspect a release. Build
+logs and Caddy snapshots live under `~/hengtai-inventory-releases/<commit>`.
+For a manual rollback, stop the timer and wait for any release in progress.
+Start the previous container, restore the saved Caddyfile contents in place,
+and reload Caddy. Resume the timer after a corrective change reaches the branch.
+
 ### Migrate existing employee access
 
 Before switching deployments, back up the inventory database and take an employee

@@ -29,6 +29,12 @@ export function useFeishuScanner() {
   return feishuInventory && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
+function scanError(stage, ...codes) {
+  // Feishu may include the signing ticket or the current URL in its error text.
+  const code = codes.find(value => /^[0-9]{3,10}$/.test(String(value)));
+  return Object.assign(new Error(stage), { reference: code ? `${stage}-${code}` : stage });
+}
+
 let scanAuthorization;
 function authorizeScanner(url) {
   if (scanAuthorization?.url === url) return scanAuthorization.promise;
@@ -44,9 +50,8 @@ function authorizeScanner(url) {
       }),
       loadSdk(),
     ]);
-    if (!response.ok || !window.h5sdk?.config || !window.tt?.scanCode) {
-      throw new Error('feishu_scan_unavailable');
-    }
+    if (!response.ok) throw scanError('HTTP', response.status);
+    if (!window.h5sdk?.config || !window.tt?.scanCode) throw scanError('SDK');
     const config = await response.json();
     signal.throwIfAborted();
     return new Promise((resolve, reject) => {
@@ -54,14 +59,14 @@ function authorizeScanner(url) {
         ...config,
         jsApiList: ['scanCode'],
         onSuccess: () => window.h5sdk.ready(resolve),
-        onFail: () => reject(new Error('feishu_scan_config_failed')),
+        onFail: ({ errCode, errorCode, errno } = {}) => reject(scanError('AUTH', errCode, errorCode, errno)),
       });
     });
   })();
   const auth = {
     url,
     promise: new Promise((resolve, reject) => {
-      const timeout = () => reject(signal.reason);
+      const timeout = () => reject(scanError('TIMEOUT'));
       signal.addEventListener('abort', timeout, { once: true });
       request.then(resolve, reject).finally(() => signal.removeEventListener('abort', timeout));
     }).catch(error => {
@@ -86,7 +91,7 @@ export async function scanWithFeishu(isActive) {
       },
       fail: ({ errno, errMsg } = {}) => {
         if (Number(errno) === 1505002 || /cancel/i.test(errMsg || '')) resolve(null);
-        else reject(new Error('feishu_scan_failed'));
+        else reject(scanError('SCAN', errno));
       },
     });
   });

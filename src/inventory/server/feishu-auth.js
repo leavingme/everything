@@ -205,7 +205,7 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
     }
     const ticket = cachedTicket?.refreshAt > now() ? cachedTicket.value
       : await (ticketRequest ??= fetchScanTicket().finally(() => { ticketRequest = undefined; }));
-    const timestamp = now();
+    const timestamp = Date.now();
     const nonceStr = seed();
     const payload = `jsapi_ticket=${ticket}&noncestr=${nonceStr}&timestamp=${timestamp}&url=${pageUrl}`;
     const signature = createHash('sha1').update(payload).digest('hex');

@@ -91,9 +91,11 @@ export function openScanner({
       busy = true;
       button.disabled = true;
       try {
-        const code = await scanWithFeishu(() => !closed).catch(() => {
+        const code = await scanWithFeishu(() => !closed).catch(error => {
           if (!closed) {
-            status.textContent = t('ui.feishu_scanner_unavailable');
+            status.textContent = error?.reference
+              ? t('ui.feishu_scanner_error_reference', { code: error.reference })
+              : t('ui.feishu_scanner_unavailable');
             manual.focus();
           }
           return null;

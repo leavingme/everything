@@ -178,6 +178,7 @@ it('signs only authenticated inventory pages and reuses the server-side Feishu t
   expect((await scanConfig(page + '#/products', { cookie })).status).toBe(400);
   expect(provider).not.toHaveBeenCalled();
 
+  const requestedAt = Date.now();
   const responses = await Promise.all([scanConfig(page, { cookie }), scanConfig(page, { cookie })]);
   const nonces = [];
   for (const response of responses) {
@@ -185,6 +186,8 @@ it('signs only authenticated inventory pages and reuses the server-side Feishu t
     expect(response.headers.get('cache-control')).toBe('no-store');
     const config = await response.json();
     const { nonceStr, timestamp } = config;
+    expect(timestamp).toBeGreaterThanOrEqual(requestedAt);
+    expect(timestamp).toBeLessThanOrEqual(Date.now());
     const payload = `jsapi_ticket=test-ticket&noncestr=${nonceStr}&timestamp=${timestamp}&url=${page}`;
     expect(config).toEqual({
       appId: 'cli_fixture', nonceStr, timestamp, signature: createHash('sha1').update(payload).digest('hex'),
