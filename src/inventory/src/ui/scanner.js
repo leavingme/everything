@@ -5,7 +5,7 @@ import { t } from '../i18n/index.js';
  * Three ways in, in the order they're worth using:
  *   1. A hardware scanner (USB or Bluetooth) types the code and presses
  *      Enter — `listenForScans` picks that up anywhere in the app.
- *   2. The phone camera, through the platform's BarcodeDetector.
+ *   2. The phone camera, through Feishu or the browser’s BarcodeDetector.
  *   3. Typing the code, which always works.
  *
  * There is no bundled decoder: a WASM fallback would cost more than the
@@ -16,6 +16,7 @@ import { t } from '../i18n/index.js';
 import { el, clear, CODE_FIELD } from './dom.js';
 import { icon } from './icons.js';
 import { openModal } from './modal.js';
+import { scanWithFeishu, useFeishuScanner } from '../lib/feishu-session.js';
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'codabar', 'qr_code'];
 
@@ -40,6 +41,7 @@ export function openScanner({
   continuous = false,
   onCode,
 } = {}) {
+  const feishu = useFeishuScanner();
   const body = el('div');
   const status = el('p.hint', { 'aria-live': 'polite' }, hint);
   const stage = el('div.scan-stage');
@@ -73,6 +75,40 @@ export function openScanner({
       el('p', {}, title),
       el('p.small.muted', {}, detail)
     ));
+  }
+
+  function startFeishuScanner() {
+    clear(stage);
+    stage.classList.add('no-camera');
+    const button = el('button.btn.btn-secondary', {
+      type: 'button',
+      onclick: scan,
+    }, t('ui.open_feishu_scanner'));
+    stage.append(el('div.scan-fallback', {}, button));
+
+    async function scan() {
+      if (closed || busy) return;
+      busy = true;
+      button.disabled = true;
+      try {
+        const code = await scanWithFeishu(() => !closed).catch(() => {
+          if (!closed) {
+            status.textContent = t('ui.feishu_scanner_unavailable');
+            manual.focus();
+          }
+          return null;
+        });
+        if (code !== null) await handle(code, false);
+      } catch (error) {
+        if (!closed) status.textContent = t('ui.scan_processing_failed');
+        console.error(error);
+      } finally {
+        button.disabled = false;
+        busy = false;
+      }
+    }
+
+    void scan();
   }
 
   async function start() {
@@ -157,6 +193,7 @@ export function openScanner({
   }
 
   function submitManual() {
+    if (feishu && busy) return;
     const value = manual.value.trim();
     if (!value) return;
     manual.value = '';
@@ -199,7 +236,8 @@ export function openScanner({
     modal.close();
   }
 
-  start();
+  if (feishu) startFeishuScanner();
+  else start();
   return { close, status };
 }
 

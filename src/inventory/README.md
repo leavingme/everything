@@ -116,6 +116,14 @@ and credentials should stay out of proxy logs.
 
 Use a separate database for staging.
 
+On mobile, the Feishu workbench uses the native scanner for product barcodes and
+QR codes. Add the deployed inventory hostname under **安全设置 → H5 可信域名**
+for the Feishu app. The signed scanner configuration is issued by
+`POST /api/feishu/scan-config` to authenticated inventory employees on that origin.
+On iOS and Android, open the workbench app and scan a product barcode, cancel and
+retry, then scan consecutive items in stocktake. Manual entry and keyboard-mode
+scanners are available in the scan dialog.
+
 ### Migrate existing employee access
 
 Before switching deployments, back up the inventory database and take an employee

@@ -76,3 +76,42 @@ it('still delivers a live camera result and stops its stream after a single scan
   expect(stop).toHaveBeenCalledTimes(1);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('uses native Feishu scanning without BarcodeDetector and can scan again after cancellation', async () => {
+  vi.resetModules();
+  vi.stubEnv('VITE_INVENTORY_SHARED', '1');
+  vi.stubGlobal('BarcodeDetector', undefined);
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 iPhone Feishu/7.0' });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    appId: 'cli_test', timestamp: 123, nonceStr: 'nonce', signature: 'signature',
+  })));
+  const config = vi.fn(({ onSuccess }) => onSuccess());
+  vi.stubGlobal('h5sdk', { ready: callback => callback(), config });
+  const scanCode = vi.fn()
+    .mockImplementationOnce(({ fail }) => fail({ errno: 1505002 }))
+    .mockImplementation(({ success }) => success({ result: '0012345678905' }));
+  vi.stubGlobal('tt', { scanCode });
+  try {
+    const { openScanner } = await import('../src/ui/scanner.js');
+    const onCode = vi.fn();
+    const scanner = openScanner({ onCode, continuous: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onCode).not.toHaveBeenCalled();
+    const button = [...document.querySelectorAll('button')].find(el => el.textContent === 'Open Feishu scanner');
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onCode.mock.calls).toEqual([['0012345678905'], ['0012345678905']]);
+    expect(scanCode).toHaveBeenCalledWith(expect.objectContaining({ scanType: ['barCode', 'qrCode'] }));
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(config).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ jsApiList: ['scanCode'] }));
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/feishu/scan-config', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ url: location.href.split('#')[0] }),
+    }));
+    scanner.close();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

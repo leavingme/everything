@@ -5,6 +5,8 @@ const prefix = '/api/feishu/';
 const oauthStart = 'https://accounts.feishu.cn/open-apis/authen/v1/authorize';
 const oauthToken = 'https://open.feishu.cn/open-apis/authen/v2/oauth/token';
 const userInfoUrl = 'https://open.feishu.cn/open-apis/authen/v1/user_info';
+const tenantTokenUrl = 'https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal';
+const ticketUrl = 'https://open.feishu.cn/open-apis/jssdk/ticket/get';
 const sessionCookie = '__Host-inventory-session';
 const loginCookie = '__Host-inventory-oauth';
 const sessionLifetime = 8 * 3600;
@@ -38,21 +40,21 @@ function redirect(res, target) {
   res.writeHead(303, { Location: target }).end();
 }
 
-async function readCode(req) {
+async function readJson(req, errorCode) {
   if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
-    throw failure(415, 'invalid_feishu_code');
+    throw failure(415, errorCode);
   }
   let size = 0;
   const parts = [];
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 4096) throw failure(413, 'invalid_feishu_code');
+    if (size > 4096) throw failure(413, errorCode);
     parts.push(chunk);
   }
   try {
-    return validateCode(JSON.parse(Buffer.concat(parts).toString()).code);
+    return JSON.parse(Buffer.concat(parts).toString());
   } catch {
-    throw failure(400, 'invalid_feishu_code');
+    throw failure(400, errorCode);
   }
 }
 
@@ -171,6 +173,45 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
     return data;
   }
 
+  let cachedTicket;
+  let ticketRequest;
+
+  async function fetchScanTicket() {
+    const { tenant_access_token: token } = await providerJson(tenantTokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
+    }, 502);
+    if (typeof token !== 'string' || !token) throw failure(502, 'feishu_unavailable');
+    const { data } = await providerJson(ticketUrl, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: '{}',
+    }, 502);
+    if (typeof data?.ticket !== 'string' || !data.ticket || !Number.isFinite(data.expire_in) || data.expire_in <= 0) {
+      throw failure(502, 'feishu_unavailable');
+    }
+    cachedTicket = { value: data.ticket, refreshAt: now() + Math.max(0, data.expire_in - 60) };
+    return cachedTicket.value;
+  }
+
+  async function scanConfig(req) {
+    if (!identifyRequest(req)) throw failure(401, 'inventory_login_required');
+    const { url: pageUrl } = await readJson(req, 'invalid_feishu_page') ?? {};
+    const page = typeof pageUrl === 'string' ? URL.parse(pageUrl) : null;
+    if (!page || page.origin !== origin || page.username || page.password ||
+        pageUrl.includes('#') || !['/', '/index.html'].includes(page.pathname)) {
+      throw failure(400, 'invalid_feishu_page');
+    }
+    const ticket = cachedTicket?.refreshAt > now() ? cachedTicket.value
+      : await (ticketRequest ??= fetchScanTicket().finally(() => { ticketRequest = undefined; }));
+    const timestamp = now();
+    const nonceStr = seed();
+    const payload = `jsapi_ticket=${ticket}&noncestr=${nonceStr}&timestamp=${timestamp}&url=${pageUrl}`;
+    const signature = createHash('sha1').update(payload).digest('hex');
+    return { appId, timestamp, nonceStr, signature };
+  }
+
   async function establish(req, res, code, browser = undefined) {
     const credentials = {
       grant_type: 'authorization_code', client_id: appId, client_secret: appSecret, code,
@@ -214,6 +255,8 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
     try {
       if (req.method === 'GET' && path === 'config') {
         json(res, 200, { appId });
+      } else if (req.method === 'POST' && path === 'scan-config') {
+        json(res, 200, await scanConfig(req));
       } else if (req.method === 'GET' && path === 'login') {
         const state = seed(), verifier = seed();
         expireLogins.run(now());
@@ -241,7 +284,8 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, r
         redirect(res, '/');
       } else if (req.method === 'POST' && path === 'inventory-session') {
         requireOrigin(req);
-        await establish(req, res, await readCode(req));
+        const body = await readJson(req, 'invalid_feishu_code');
+        await establish(req, res, validateCode(body?.code));
         res.writeHead(204).end();
       } else if (req.method === 'POST' && path === 'logout') {
         requireOrigin(req);

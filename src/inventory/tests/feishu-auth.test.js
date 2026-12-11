@@ -28,6 +28,15 @@ beforeEach(async () => {
   ]);
   const used = new Set();
   provider = vi.fn(async (url, options) => {
+    if (url.endsWith('/tenant_access_token/internal')) {
+      expect(JSON.parse(options.body)).toEqual({ app_id: 'cli_fixture', app_secret: 'fixture-secret' });
+      return Response.json({ code: 0, tenant_access_token: 'tenant-token' });
+    }
+    if (url.endsWith('/jssdk/ticket/get')) {
+      expect(options.method).toBe('POST');
+      expect(options.headers.Authorization).toBe('Bearer tenant-token');
+      return Response.json({ code: 0, data: { ticket: 'test-ticket', expire_in: 7200 } });
+    }
     if (url.endsWith('/oauth/token')) {
       const { code } = JSON.parse(options.body);
       if (used.has(code) || !profiles.has(code)) return Response.json({ code: 20074 }, { status: 400 });
@@ -154,4 +163,35 @@ it('recognizes an operation from the legacy audit log under the migrated actor I
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ sequence: 42 });
   expect((await (await send(api + '/audit', { cookie })).json()).map(row => row.actor)).toEqual(['Old display name']);
+});
+
+it('signs only authenticated inventory pages and reuses the server-side Feishu ticket', async () => {
+  const scanConfig = (url, options) => send(authApi + '/scan-config', {
+    method: 'POST', body: { url }, ...options,
+  });
+  const page = origin + '/?app_id=cli_fixture&value=%20';
+  expect((await scanConfig(page)).status).toBe(401);
+  const cookie = getCookie(await exchange('alice'), '__Host-inventory-session');
+  provider.mockClear();
+  expect((await scanConfig(page, { cookie, from: 'https://external.example' })).status).toBe(403);
+  expect((await scanConfig('https://external.example/', { cookie })).status).toBe(400);
+  expect((await scanConfig(page + '#/products', { cookie })).status).toBe(400);
+  expect(provider).not.toHaveBeenCalled();
+
+  const responses = await Promise.all([scanConfig(page, { cookie }), scanConfig(page, { cookie })]);
+  const nonces = [];
+  for (const response of responses) {
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const config = await response.json();
+    const { nonceStr, timestamp } = config;
+    const payload = `jsapi_ticket=test-ticket&noncestr=${nonceStr}&timestamp=${timestamp}&url=${page}`;
+    expect(config).toEqual({
+      appId: 'cli_fixture', nonceStr, timestamp, signature: createHash('sha1').update(payload).digest('hex'),
+    });
+    nonces.push(nonceStr);
+  }
+  expect(nonces[0]).not.toBe(nonces[1]);
+  expect((await scanConfig(page, { cookie })).status).toBe(200);
+  expect(provider).toHaveBeenCalledTimes(2);
 });

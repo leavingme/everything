@@ -25,6 +25,73 @@ function loadSdk() {
   return sdkReady;
 }
 
+export function useFeishuScanner() {
+  return feishuInventory && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+let scanAuthorization;
+function authorizeScanner(url) {
+  if (scanAuthorization?.url === url) return scanAuthorization.promise;
+
+  const signal = AbortSignal.timeout(20_000);
+  const request = (async () => {
+    const [response] = await Promise.all([
+      fetch('/api/feishu/scan-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+        cache: 'no-store', redirect: 'error', signal,
+      }),
+      loadSdk(),
+    ]);
+    if (!response.ok || !window.h5sdk?.config || !window.tt?.scanCode) {
+      throw new Error('feishu_scan_unavailable');
+    }
+    const config = await response.json();
+    signal.throwIfAborted();
+    return new Promise((resolve, reject) => {
+      window.h5sdk.config({
+        ...config,
+        jsApiList: ['scanCode'],
+        onSuccess: () => window.h5sdk.ready(resolve),
+        onFail: () => reject(new Error('feishu_scan_config_failed')),
+      });
+    });
+  })();
+  const auth = {
+    url,
+    promise: new Promise((resolve, reject) => {
+      const timeout = () => reject(signal.reason);
+      signal.addEventListener('abort', timeout, { once: true });
+      request.then(resolve, reject).finally(() => signal.removeEventListener('abort', timeout));
+    }).catch(error => {
+      if (scanAuthorization === auth) scanAuthorization = undefined;
+      sdkReady = undefined;
+      throw error;
+    }),
+  };
+  scanAuthorization = auth;
+  return auth.promise;
+}
+
+export async function scanWithFeishu(isActive) {
+  await authorizeScanner(location.href.split('#')[0]);
+  if (!isActive()) return null;
+  return new Promise((resolve, reject) => {
+    window.tt.scanCode({
+      scanType: ['barCode', 'qrCode'],
+      success: ({ result }) => {
+        if (typeof result === 'string' && result.trim()) resolve(result);
+        else reject(new Error('feishu_scan_empty'));
+      },
+      fail: ({ errno, errMsg } = {}) => {
+        if (Number(errno) === 1505002 || /cancel/i.test(errMsg || '')) resolve(null);
+        else reject(new Error('feishu_scan_failed'));
+      },
+    });
+  });
+}
+
 function getCode(appId) {
   return new Promise((resolve, reject) => {
     const success = ({ code }) => {
