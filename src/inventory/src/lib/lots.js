@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.js';
 /**
  * Dated lots for products that track expiry ("track expiry dates" on
  * the product form). Deliberately lean: a lot is { date, qty } — no
@@ -192,10 +193,10 @@ export function isExpiring(product, { days = 30, now = Date.now() } = {}) {
 
 /** "Sep 4" / "Sep 4, 2027" for a lot date; "No date" when unknown. */
 export function lotDateLabel(date, now = Date.now()) {
-  if (!date || date === NO_DATE) return 'No date';
+  if (!date || date === NO_DATE) return t("lots.noDate");
   const [y, m, d] = String(date).split('-').map(Number);
   if (!y || !m || !d) return String(date);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+  return new Date(y, m - 1, d).toLocaleDateString(language, {
     month: 'short', day: 'numeric',
     year: y === new Date(now).getFullYear() ? undefined : 'numeric',
   });

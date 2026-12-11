@@ -270,7 +270,7 @@ function card({ icon: ic, accent = false, title, sub, totals, short = 0, onShort
     el('div.entity-stats', {},
       el('span', {}, el('strong', {}, formatQty(totals.products)), t(totals.products === 1 ? 'locations.product_one' : 'locations.product_other')),
       el('span', {}, el('strong', {}, formatQty(totals.units)), ` ${unitLabel(EACH, totals.units)}`),
-      totals.measured ? el('span', {}, el('strong', {}, formatQty(totals.measured)), ' measured') : null,
+      totals.measured ? el('span', {}, t('dashboard.measured', { count: formatQty(totals.measured) })) : null,
       el('span', {}, el('strong', {}, formatMoney(totals.value, store.settings.currency)), t("locations.atCost2"))
     ),
     // What this place is missing, as a way into the list that fixes it.

@@ -38,6 +38,19 @@ export function normalizeUnit(unit) {
   return hit ? hit.key : s.slice(0, 12);
 }
 
+/** The form may display the counted unit in the current language. */
+export function unitInputLabel(unit) {
+  const normalized = normalizeUnit(unit);
+  return normalized === EACH && language === 'zh-CN' ? t('ui.count_unit_each') : normalized;
+}
+
+export function unitFromInput(value, original) {
+  const unit = value.trim();
+  // A previously stored custom unit can have the same spelling as the translated display label.
+  if (unit === unitInputLabel(original)) return normalizeUnit(original);
+  return unit === unitInputLabel(EACH) ? EACH : normalizeUnit(unit);
+}
+
 export function isCountUnit(unit) {
   return normalizeUnit(unit) === EACH;
 }

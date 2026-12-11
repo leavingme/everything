@@ -18,7 +18,7 @@ import { formatQty, formatMoney, round2, downloadFile, dateStamp, debounce } fro
 import { formatQtyIn, unitLabel } from '../lib/units.js';
 import { openStockForm } from '../ui/stockform.js';
 import { toast } from '../ui/toast.js';
-import { displayActivity, displayKind, displayReason } from '../ui/activity.js';
+import { displayActivityNote, displayActivityTitle, displayActivity, displayKind, displayReason } from '../ui/activity.js';
 
 const KIND_CHIPS = [{ key: '', label: t("ui.all") }, ...ACTIVITY_KINDS];
 const REASON_KEYS = ['unspecified', ...REMOVAL_REASONS.map((r) => r.key)];
@@ -323,8 +323,8 @@ export function historyView() {
     },
       el('span.item-ic', { html: icon(kindIcon(a.kind), 17) }),
       el('div.grow', {},
-        el('div.title', {}, a.name || displayKind(a.kind)),
-        el('div.sub', {}, [displayActivity(a), paid, sold, a.note].filter(Boolean).join(' · '))
+        el('div.title', {}, displayActivityTitle(a)),
+        el('div.sub', {}, [displayActivity(a), paid, sold, displayActivityNote(a)].filter(Boolean).join(' · '))
       ),
       a.delta ? el('span.activity-delta', { className: `activity-delta ${a.delta > 0 ? 'pos' : 'neg'}` },
         `${a.delta > 0 ? '+' : ''}${formatQtyIn(a.delta, a.unit)}`) : null,

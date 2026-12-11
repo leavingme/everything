@@ -229,11 +229,12 @@ export function openImporter({ onDone } = {}) {
 
       clear(summary);
       append(summary, [
-        el('span', {}, el('strong', {}, String(merged.created.length)), ' new'),
-        el('span', {}, el('strong', {}, String(merged.updated.length)), ' updated'),
-        merged.skipped ? el('span', {}, el('strong', {}, String(merged.skipped)), ' skipped') : null,
+        el('span', {}, t('import.previewCreated', { count: merged.created.length })),
+        el('span', {}, t('import.previewUpdated', { count: merged.updated.length })),
+        merged.skipped ? el('span', {}, t('import.previewSkipped', { count: merged.skipped })) : null,
         current.errors.length ? el('span', { style: { color: 'var(--warn)' } },
-          el('strong', {}, String(current.errors.length)), ' warning', current.errors.length === 1 ? '' : 's') : null,
+          t(current.errors.length === 1 ? 'import.previewWarnings_one' : 'import.previewWarnings_other',
+            { count: current.errors.length })) : null,
       ]);
 
       /* Stock landing on a product nobody can see is nearly always a

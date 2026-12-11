@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.js';
+import { displayActivityNote } from '../ui/activity.js';
 /**
  * Take out: a basket of stock leaving in one pass. Scan or search items
  * in, adjust the odd line, commit once — instead of one dialog per
@@ -736,7 +737,7 @@ export function takeoutView() {
         }))
       )),
       el('p.small.muted', {}, [
-        t("takeout.recordedAsOneEvent", { reference: takeoutRef(session) }),
+        t("takeout.recordedAsOneEvent", { reference: displayActivityNote({ kind: 'remove', note: takeoutRef(session) }) }),
         totals.unpriced ? t(totals.unpriced === 1 ? 'takeout.soldLineCarryNoPrice_one' : 'takeout.soldLineCarryNoPrice_other', { count: totals.unpriced }) : null,
         t("ui.a_snapshot_is_taken_first_and_you_can_undo_the_whole_basket"),
       ].filter(Boolean).join(' · ')),

@@ -12,6 +12,61 @@ export function displayReason(reason) {
   return reasonLabel(reason) ? t(`activity.reason.${reason}`) : '';
 }
 
+export function displayActivityTitle(entry) {
+  if (language === 'en' || !entry.name || entry.productId) return entry.name || displayKind(entry.kind);
+
+  if (entry.kind === 'import') {
+    const counts = /^(\d+) added, (\d+) updated$/.exec(entry.name);
+    if (counts) return t('activity.importSummary', { created: counts[1], updated: counts[2] });
+  }
+
+  const count = /^(\d+) products? (updated|archived|restored)$/.exec(entry.name);
+  if (count && !entry.note?.startsWith('Family ') && count[2] === { bulk: 'updated', archive: 'archived', restore: 'restored' }[entry.kind]) {
+    return t(`activity.batch.${count[2]}`, { count: count[1] });
+  }
+  return entry.name;
+}
+
+const systemActivityNotes = {
+  order: [
+    [/^(\d+) lines? ordered$/, 'activity.note.linesOrdered'],
+    [/^Closed short; (\d+) lines? undelivered$/, 'activity.note.closedShort'],
+    [/^Order cancelled$/, 'activity.note.orderCancelled'],
+  ],
+  bulk: [
+    [/^Barcodes? assigned for labels$/, 'activity.note.labelsAssigned'],
+    [/^Made a variant family \((.+)\)$/, 'activity.note.familyCreated'],
+    [/^Family updated: (\d+) variants?$/, 'activity.note.familyUpdated'],
+    [/^Family split into (\d+) standalone products?$/, 'activity.note.familySplit'],
+  ],
+  move: [
+    [/^Location changed$/, 'activity.note.locationChanged'],
+    [/^"(.+)" deleted$/, 'activity.note.locationDeleted'],
+  ],
+  recount: [
+    [/^Now sold as a kit\. Its stock is its components’$/, 'activity.note.kitStock'],
+    [/^Stocktake (\d{4}-\d{2}-\d{2}(?:: .+)?)$/, 'activity.note.stocktake'],
+  ],
+  add: [
+    [/^Built (.+ × .+)$/, 'activity.note.built'],
+  ],
+  remove: [
+    [/^Built (.+ × .+)$/, 'activity.note.built'],
+    [/^Kit sold$/, 'activity.note.kitSold'],
+    [/^Kit sold: (.+)$/, 'activity.note.kitSoldWithNote'],
+    [/^Take-out (\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?:: .+)?)$/, 'activity.note.takeout'],
+  ],
+};
+
+export function displayActivityNote(entry) {
+  if (language === 'en' || !entry.note) return entry.note;
+  for (const [pattern, key] of systemActivityNotes[entry.kind] || []) {
+    const match = pattern.exec(entry.note);
+    if (match) return t(key, { detail: match[1] });
+  }
+  return entry.note;
+}
+
 export function displayActivity(entry) {
   if (language === 'en') return activityLabel(entry);
 

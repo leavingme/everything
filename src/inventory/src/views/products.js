@@ -2,7 +2,7 @@ import { language, t } from '../i18n/index.js';
 import { el, clear, CODE_FIELD } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
-import { filterProducts, sortProducts, statusOf, categoriesOf, SORTS } from '../lib/inventory.js';
+import { filterProducts, sortProducts, statusOf, categoriesOf, SORTS, displayStockStatus } from '../lib/inventory.js';
 import { groupVariantRows, familyAsProduct, variantLabel } from '../lib/variants.js';
 import { kitMode, buildableQty, limitingComponent, kitUnitCost } from '../lib/kits.js';
 import { formatMoney, debounce, downloadFile, dateStamp } from '../lib/util.js';
@@ -28,10 +28,6 @@ import { productHref } from './product.js';
 import { deletePhoto } from '../lib/photos.js';
 import { toast } from '../ui/toast.js';
 
-const statusLabel = {
-  out: t('ui.out_of_stock'), low: t('ui.low_stock'),
-  ok: t('products.in_stock'), archived: t('ui.archived'),
-};
 const displayLocation = (id) => id ? store.locationDisplayName(id) : t('stock.locationUnassigned');
 
 const STATUS_CHIPS = [
@@ -776,7 +772,7 @@ export function productsView() {
                 : null
             ),
             coverCell(p, demand),
-            el('td', {}, el('span.badge', { className: `badge ${status}` }, statusLabel[status])),
+            el('td', {}, el('span.badge', { className: `badge ${status}` }, displayStockStatus(status))),
             el('td.actions-cell', {},
               p.archived
                 ? el('button.icon-btn', {
@@ -881,7 +877,7 @@ export function productsView() {
       el('td.num', {}, covers.length
         ? el('span', { title: t("products.theEmptiestVariant") }, t("product.d", { days: formatCover(Math.min(...covers)) }))
         : el('span.muted', {}, '-')),
-      el('td', {}, el('span.badge', { className: `badge ${totals.status}` }, statusLabel[totals.status])),
+      el('td', {}, el('span.badge', { className: `badge ${totals.status}` }, displayStockStatus(totals.status))),
       el('td.actions-cell', {},
         el('button.icon-btn', {
           html: icon('plus', 17, 2.2),
@@ -1106,7 +1102,7 @@ export function productsView() {
           type: 'button',
           'aria-label': selectMode
             ? `${picked ? t("ui.deselect") : t("ui.select")} ${p.name}`
-            : t("products.inStock", { name: p.name, quantity: formatQtyIn(onHand, p.unit), unit: unitLabel(p.unit, onHand), status: statusLabel[status] }),
+            : t("products.inStock", { name: p.name, quantity: formatQtyIn(onHand, p.unit), unit: unitLabel(p.unit, onHand), status: displayStockStatus(status) }),
           onclick: () => {
             if (selectMode) {
               syncPicked(!selected.has(p.id));
@@ -1167,7 +1163,7 @@ export function productsView() {
               formatMoney(unitCostOf(p), store.settings.currency),
             ].filter(Boolean).join(' · ')),
             el('div.card-badges', {},
-              el('span.badge', { className: `badge ${status}` }, statusLabel[status]),
+              el('span.badge', { className: `badge ${status}` }, displayStockStatus(status)),
               // Below its threshold or not, this is the shelf that
               // empties before anything ordered today could arrive.
               !p.archived && demand.urgent.has(p.id) && status === 'ok'
@@ -1242,7 +1238,7 @@ export function productsView() {
           t("products.inStock2", { value: formatMoney(totals.value, store.settings.currency) }),
         ].filter(Boolean).join(' · ')),
         el('div.card-badges', {},
-          el('span.badge', { className: `badge ${totals.status}` }, statusLabel[totals.status]))
+          el('span.badge', { className: `badge ${totals.status}` }, displayStockStatus(totals.status)))
       ),
       el('div.qty', {},
         el('div.n', {}, formatQtyIn(totals.units, unit)),

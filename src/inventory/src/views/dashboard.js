@@ -2,11 +2,11 @@ import { language, t } from '../i18n/index.js';
 import { el, clear } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
-import { inventoryStats, alertProducts, STATUS_LABELS } from '../lib/inventory.js';
+import { inventoryStats, alertProducts, displayStockStatus } from '../lib/inventory.js';
 import { stocktakeProgress, displayStocktakeScope } from '../lib/stocktake.js';
 import { expiringProducts, lotDateLabel } from '../lib/lots.js';
 import { kindIcon } from '../lib/activity.js';
-import { displayActivity } from '../ui/activity.js';
+import { displayActivityNote, displayActivityTitle, displayActivity } from '../ui/activity.js';
 import { EACH, formatQtyIn, qtyWithUnit, unitLabel } from '../lib/units.js';
 import { productThumb, resetLazyThumbs } from '../ui/photo.js';
 import { onOrderQty, reorderAlerts } from '../lib/reorder.js';
@@ -169,13 +169,13 @@ function renderInto(root) {
           el('div.grow', {},
             el('a.cell-link', { href: productHref(p.id) }, el('div.title', {}, p.name)),
             el('div.sub', {}, [
-              STATUS_LABELS[status],
+              displayStockStatus(status),
               inbound ? t("dashboard.onOrder", { quantity: formatQtyIn(inbound, p.unit) }) : null,
               loc?.name,
               p.sku,
             ].filter(Boolean).join(' · '))
           ),
-          el('span.alert-row-qty', {}, `${qtyWithUnit(p.quantity, p.unit)} left`),
+          el('span.alert-row-qty', {}, t('dashboard.remaining', { quantity: qtyWithUnit(p.quantity, p.unit) })),
           covered
             ? el('span.badge.ordered', { title: t("ui.an_open_order_covers_this") }, t("ui.ordered"))
             : el('button.btn.btn-secondary', {
@@ -233,8 +233,8 @@ function renderInto(root) {
         return el(open ? 'button.item-row' : 'div.item-row', { onclick: open },
           el('span.item-ic', { html: icon(kindIcon(a.kind), 17) }),
           el('div.grow', {},
-            el('div.title', {}, a.name),
-            el('div.sub', {}, [displayActivity(a), a.note].filter(Boolean).join(' · '))
+            el('div.title', {}, displayActivityTitle(a)),
+            el('div.sub', {}, [displayActivity(a), displayActivityNote(a)].filter(Boolean).join(' · '))
           ),
           a.delta ? el('span.activity-delta', { className: `activity-delta ${a.delta > 0 ? 'pos' : 'neg'}` },
             `${a.delta > 0 ? '+' : ''}${formatQtyIn(a.delta, a.unit)}`) : null,

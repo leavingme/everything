@@ -17,7 +17,7 @@ import { t } from '../i18n/index.js';
 import { el, clear, append } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
-import { stockStatus, statusOf, STATUS_LABELS } from '../lib/inventory.js';
+import { stockStatus, statusOf, displayStockStatus } from '../lib/inventory.js';
 import { stockEntries, stockAt, minAt, shortfallAt, minMap, binAt, UNASSIGNED } from '../lib/stock.js';
 import { allLots, lotsAt, lotDateLabel, expiryStatus, dayStamp, dayStampIn } from '../lib/lots.js';
 import { onOrderQty, lineRemaining, OPEN_ORDER_STATUSES } from '../lib/reorder.js';
@@ -31,7 +31,7 @@ import { openBuildForm } from '../ui/buildform.js';
 import { openVariantForm, openFamilyForm } from '../ui/familyform.js';
 import { movementSeries, salesRows, salesTotals, marginFor } from '../lib/reports.js';
 import { kindIcon } from '../lib/activity.js';
-import { displayActivity, displayKind } from '../ui/activity.js';
+import { displayActivityNote, displayActivity, displayKind } from '../ui/activity.js';
 import { formatQtyIn, unitLabel, qtyWithUnit, packSizeOf, packLabel, qtyValue } from '../lib/units.js';
 import { formatMoney, timeAgo, round2 } from '../lib/util.js';
 import { lineChart } from '../ui/chart.js';
@@ -161,7 +161,7 @@ export function productView() {
             p.importSource.updated && t('product.sourceUpdated', p.importSource),
           ].filter(Boolean).join(' · ')),
           el('div.product-hero-badges', {},
-            el('span.badge', { className: `badge ${status}` }, STATUS_LABELS[status]),
+            el('span.badge', { className: `badge ${status}` }, displayStockStatus(status)),
             urgent && status === 'ok' ? el('span.badge.low', {}, t("ui.running_out")) : null,
             p.trackExpiry ? el('span.badge', {}, t("ui.expiry_tracked")) : null
           )
@@ -299,7 +299,7 @@ export function productView() {
             t("locations.atCost", { value: formatMoney(totals.value, currency) }),
           ].join(' · '))
         ),
-        el('span.badge', { className: `badge ${totals.status}` }, STATUS_LABELS[totals.status])
+        el('span.badge', { className: `badge ${totals.status}` }, displayStockStatus(totals.status))
       ),
       el('div.item-list', { style: { marginTop: '12px' } }, variants.map((v) => {
         const here = v.id === p.id;
@@ -312,7 +312,7 @@ export function productView() {
           el('div.grow', {},
             el('div.title', {}, variantLabel(v.axes, family.axes) || v.name,
               here ? el('span.small.muted', {}, t("product.thisOne")) : null),
-            el('div.cell-sub', {}, [v.sku, STATUS_LABELS[status]].filter(Boolean).join(' · '))
+            el('div.cell-sub', {}, [v.sku, displayStockStatus(status)].filter(Boolean).join(' · '))
           ),
           el('strong', {}, `${formatQtyIn(v.quantity, v.unit)} ${unitLabel(v.unit, v.quantity)}`)
         );
@@ -653,7 +653,7 @@ export function productView() {
           el('span.item-ic', { html: icon(kindIcon(a.kind), 17) }),
           el('div.grow', {},
             el('div.title', {}, displayKind(a.kind)),
-            el('div.cell-sub', {}, [displayActivity(a), a.note].filter(Boolean).join(' · '))
+            el('div.cell-sub', {}, [displayActivity(a), displayActivityNote(a)].filter(Boolean).join(' · '))
           ),
           a.delta
             ? el('span.activity-delta', { className: `activity-delta ${a.delta > 0 ? 'pos' : 'neg'}` },

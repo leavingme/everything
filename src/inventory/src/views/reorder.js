@@ -12,7 +12,7 @@ import { store } from '../lib/store.js';
 import { reorderGroups, onOrderQty, lineRemaining, orderToText, orderRows, packNote } from '../lib/reorder.js';
 import { demandRates, coverLabel, rateLabel } from '../lib/demand.js';
 import { codeFor } from '../lib/sources.js';
-import { STATUS_LABELS } from '../lib/inventory.js';
+import { displayStockStatus } from '../lib/inventory.js';
 import { formatQtyIn, roundQty, isCountUnit } from '../lib/units.js';
 import { toCSV } from '../lib/csv.js';
 import { formatMoney, downloadFile, dateStamp, timeAgo } from '../lib/util.js';
@@ -224,7 +224,7 @@ export function reorderView() {
       el('div.grow', {},
         el('a.cell-link', { href: productHref(p.id) }, el('div.cell-main', {}, p.name)),
         el('div.cell-sub', {}, [
-          STATUS_KEYS[line.status] ? t(STATUS_KEYS[line.status]) : STATUS_LABELS[line.status],
+          displayStockStatus(line.status),
           t('reports.onHand', { quantity: orderQty(p.quantity, p.unit) }),
           // Why this line is where it is in the list. An empty shelf
           // already says so in its status; what it hasn't said is how
@@ -437,7 +437,6 @@ export function reorderView() {
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'order';
 
 const shortDate = new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' });
-const STATUS_KEYS = { out: 'ui.out_of_stock', low: 'ui.low_stock', ok: 'reorder.inStock', archived: 'ui.archived' };
 const coverCopy = language === 'zh-CN' ? {
   empty: t('ui.out_of_stock'),
   underDay: t('reorder.coverUnderDay'),

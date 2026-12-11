@@ -21,10 +21,12 @@ import { openModal, confirmDialog } from './modal.js';
 import { toast } from './toast.js';
 import { store } from '../lib/store.js';
 import { MAX_AXES, normalizeAxes, variantName, variantLabel } from '../lib/variants.js';
-import { normalizeUnit, roundQty, isCountUnit, formatQtyIn, unitLabel } from '../lib/units.js';
+import { normalizeUnit, unitInputLabel, unitFromInput, roundQty, isCountUnit, formatQtyIn, unitLabel } from '../lib/units.js';
 
 /** Axis names people actually use, offered as a starting point. */
-const AXIS_SUGGESTIONS = ['Size', 'Colour', 'Flavour', 'Grind', 'Length', 'Pack'];
+const AXIS_SUGGESTIONS = ['size', 'colour', 'flavour', 'grind', 'length', 'pack']
+  .map((axis) => t(`familyform.axis.${axis}`));
+const SIZE = AXIS_SUGGESTIONS[0];
 
 /* ---------- Make a family out of a product ---------- */
 
@@ -41,7 +43,7 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
 
   /* Up to two axes: a family with an "Add variant" row covers what a
      small shop keeps, and stops this becoming a merchandising system. */
-  const axisInputs = [axisInput('Size'), axisInput('')];
+  const axisInputs = [axisInput(SIZE), axisInput('')];
   function axisInput(value) {
     return el('input.input', {
       ...CODE_FIELD,
@@ -63,7 +65,7 @@ export function openMakeFamilyForm(product, { onSaved } = {}) {
       const existing = valueInputs.get(axis);
       const input = existing || el('input.input', {
         maxLength: 40,
-        placeholder: axis === 'Size' ? t("familyform.egM") : t("familyform.egNavy"),
+        placeholder: (axis === SIZE || axis === 'Size') ? t("familyform.egM") : t("familyform.egNavy"),
         'aria-label': t("familyform.ofThisOne", { axis: axis }),
         oninput: syncPreview,
       });
@@ -146,7 +148,7 @@ export function openVariantForm(family, { onSaved } = {}) {
     const input = el('input.input', {
       maxLength: 40,
       'aria-label': axis,
-      placeholder: axis === 'Size' ? t("familyform.egL") : t("familyform.egNavy"),
+      placeholder: (axis === SIZE || axis === 'Size') ? t("familyform.egL") : t("familyform.egNavy"),
       oninput: syncPreview,
     });
     valueInputs.set(axis, input);
@@ -260,7 +262,7 @@ export function openFamilyForm(family, { onSaved } = {}) {
   const f = {
     name: el('input.input', { maxLength: 120, value: family.name, required: true }),
     category: el('input.input', { maxLength: 60, value: family.category || '', placeholder: t("familyform.egClothing") }),
-    unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: normalizeUnit(family.unit), placeholder: 'each' }),
+    unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: unitInputLabel(family.unit), placeholder: unitInputLabel() }),
     price: el('input.input', {
       type: 'number', min: 0, step: '0.01', inputmode: 'decimal',
       value: family.price ?? '', placeholder: t("ui.optional"),
@@ -295,7 +297,7 @@ export function openFamilyForm(family, { onSaved } = {}) {
           name,
           axes: normalizeAxes(axisInputs.map((i) => i.value)),
           category: f.category.value.trim(),
-          unit: normalizeUnit(f.unit.value),
+          unit: unitFromInput(f.unit.value, family.unit),
           supplierId: f.supplier.value || null,
           price: f.price.value.trim() === '' ? null : Math.max(0, f.price.valueAsNumber || 0),
           lowStock: f.lowStock.value.trim() === '' ? null : Math.max(0, f.lowStock.valueAsNumber || 0),

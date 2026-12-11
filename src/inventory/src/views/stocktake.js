@@ -380,7 +380,7 @@ export function stocktakeView() {
     const reviewBtn = el('button.btn.btn-primary', {
       html: icon('check', 16, 2.2),
       onclick: () => openReview(store.stocktake),
-    }, ' Review & apply');
+    }, ' ' + t('stocktake.reviewAndApply'));
     const listWrap = el('div');
 
     root.append(

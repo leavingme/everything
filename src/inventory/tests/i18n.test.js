@@ -377,3 +377,59 @@ it.each([
     root.destroy();
   }
 });
+
+it.each([
+  ['zh-CN', '缺货', '剩余 0 件', '新增 0 项，更新 256 项', '件', '最长边缩至最多 800 像素', '无法识别采购成本'],
+  ['en', 'Out of stock', '0 units left', '0 added, 256 updated', 'each', '800 pixels on the longest side', 'Unreadable cost'],
+])('localizes inventory status, saved import activity, and product forms in %s', async (
+  locale, status, remaining, importSummary, unit, photoHint, invalidCost,
+) => {
+  vi.resetModules();
+  localStorage.setItem('inventory.display-language', locale);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('puter', { fs: {} });
+  const { store } = await import('../src/lib/store.js');
+  const { dashboardView } = await import('../src/views/dashboard.js');
+  const { historyView } = await import('../src/views/history.js');
+  const { productView, productHref } = await import('../src/views/product.js');
+  const { openProductForm } = await import('../src/ui/productform.js');
+  const { unitFromInput } = await import('../src/lib/units.js');
+  const { rowsToDrafts } = await import('../src/lib/csv.js');
+  const item = { id: 'p1', name: 'Tea cup', sku: 'CUP-1', unit: 'each', quantity: 0, stock: {} };
+  const savedImport = { id: 'import1', kind: 'import', name: '0 added, 256 updated', note: 'products.csv', at: Date.now() };
+  store.products = [item];
+  store.activity = [savedImport];
+
+  const oldHash = location.hash;
+  location.hash = productHref(item.id);
+  const dashboard = dashboardView();
+  const history = historyView();
+  const product = productView();
+  try {
+    expect(dashboard.textContent).toContain(status);
+    expect(dashboard.textContent).toContain(remaining);
+    expect(product.querySelector('.badge').textContent).toBe(status);
+    for (const view of [dashboard, history]) {
+      expect(view.textContent).toContain(importSummary);
+      expect(view.textContent).toContain('products.csv');
+    }
+    expect(savedImport.name).toBe('0 added, 256 updated');
+
+    openProductForm(item);
+    const form = document.querySelector('[role="dialog"]');
+    const unitField = form.querySelector('input[list$="-units"]');
+    expect(unitField.value).toBe(unit);
+    expect(unitField.list.options[0].value).toBe(unit);
+    expect(unitFromInput(unitField.value, item.unit)).toBe('each');
+    expect(unitFromInput('件', '件')).toBe('件');
+    expect(form.textContent).toContain(photoHint);
+    expect(form.textContent).not.toContain('Puter drive');
+
+    const parsed = rowsToDrafts([['Tea cup', 'invalid']], { name: 0, cost: 1 });
+    expect(parsed.errors[0]?.message).toContain(invalidCost);
+    expect(parsed.drafts[0].cost).toBeUndefined();
+  } finally {
+    for (const view of [dashboard, history, product]) view.destroy?.();
+    location.hash = oldHash;
+  }
+});

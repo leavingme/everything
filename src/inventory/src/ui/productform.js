@@ -16,7 +16,7 @@ import { openStockForm } from './stockform.js';
 import { openMakeFamilyForm, openFamilyForm, openVariantForm } from './familyform.js';
 import { openScanner } from './scanner.js';
 import {
-  UNIT_SUGGESTIONS, normalizeUnit, isCountUnit, unitLabel, packSizeOf, packLabel, roundQty, formatQtyIn, qtyWithUnit,
+  UNIT_SUGGESTIONS, normalizeUnit, unitInputLabel, unitFromInput, isCountUnit, unitLabel, packSizeOf, packLabel, roundQty, formatQtyIn, qtyWithUnit,
 } from '../lib/units.js';
 import { demandRates, suggestedThreshold, restockDays, rateLabel, coverDays, coverLabel } from '../lib/demand.js';
 import { sourcesOf } from '../lib/sources.js';
@@ -61,7 +61,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
       inputmode: 'numeric', autocomplete: 'off',
     }),
     category: el('input.input', { maxLength: 60, value: seed.category || '', placeholder: t("productform.egPeripherals"), list: catListId }),
-    unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: normalizeUnit(seed.unit), list: unitListId, placeholder: 'each' }),
+    unit: el('input.input', { ...CODE_FIELD, maxLength: 12, value: unitInputLabel(seed.unit), list: unitListId, placeholder: unitInputLabel() }),
     quantity: el('input.input', { type: 'number', min: 0, step: 1, inputmode: 'numeric', value: product ? undefined : '0' }),
     cost: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.cost ?? '', placeholder: '0.00' }),
     price: el('input.input', { type: 'number', min: 0, step: '0.01', inputmode: 'decimal', value: seed.price ?? '', placeholder: t("ui.optional") }),
@@ -94,24 +94,25 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   // a hard taxonomy — anything else can still be typed.
   const cats = [...new Set(store.products.map((p) => p.category).filter(Boolean))].sort();
   const usedUnits = [...new Set(store.products.map((p) => normalizeUnit(p.unit)))];
-  const unitKeys = [...new Set([...UNIT_SUGGESTIONS.map((u) => u.key), ...usedUnits])];
+  const unitSuggestions = new Map(UNIT_SUGGESTIONS.map(({ key, label }) => [unitInputLabel(key), label]));
+  const unitOptions = [...new Set([...unitSuggestions.keys(), ...usedUnits.map(unitInputLabel)])]
+    .map((value) => [value, unitSuggestions.get(value) || '']);
   const datalist = el('div', { style: { display: 'none' } },
     el('datalist', { id: catListId }, cats.map((c) => el('option', { value: c }))),
-    el('datalist', { id: unitListId }, unitKeys.map((k) =>
-      el('option', { value: k }, UNIT_SUGGESTIONS.find((u) => u.key === k)?.label || '')))
+    el('datalist', { id: unitListId }, unitOptions.map(([value, label]) => el('option', { value }, label)))
   );
 
   /* Decimals only make sense for measured units, and the pack fields
      only read right once a unit is chosen. */
   function syncUnit() {
-    const unit = normalizeUnit(f.unit.value);
+    const unit = unitFromInput(f.unit.value, seed.unit);
     const count = isCountUnit(unit);
     for (const input of [f.quantity, f.lowStock, f.reorderQty, f.packSize]) {
       input.step = count ? '1' : 'any';
       input.inputMode = count ? 'numeric' : 'decimal';
     }
     packHint.textContent = packSizeOf({ packSize: f.packSize.valueAsNumber, unit })
-      ? t("productform.oneHolds", { pack: f.packName.value.trim() || 'pack', quantity: f.packSize.value, unit: unitLabel(unit, f.packSize.valueAsNumber) })
+      ? t("productform.oneHolds", { pack: packLabel({ packName: f.packName.value }, 1), quantity: f.packSize.value, unit: unitLabel(unit, f.packSize.valueAsNumber) })
       : t("productform.optionalSetItToReceiveWholeInstead", { pack: packLabel({ packName: f.packName.value }, 2), unit: unitLabel(unit, 2) });
     // The suggestion is arithmetic over the unit and the pack size, so
     // it follows both as they're typed.
@@ -134,7 +135,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   function syncSuggestion() {
     if (!isEdit) return;
     clear(lowSuggest);
-    const unit = normalizeUnit(f.unit.value);
+    const unit = unitFromInput(f.unit.value, seed.unit);
     const perDay = demand.rates.get(product.id) || 0;
     const draft = {
       unit,
@@ -239,7 +240,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         maxLength: 40,
         value: product.axes?.[axis] || '',
         'aria-label': axis,
-        placeholder: axis === 'Size' ? 'e.g. M' : '',
+        placeholder: (axis === 'Size' || axis === t('familyform.axis.size')) ? 'e.g. M' : '',
       });
       axisInputs.set(axis, input);
       return el('div.field', {}, el('label', {}, axis), input);
@@ -375,7 +376,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
         : t("productform.forAProductMadeOfOthersA");
       return;
     }
-    const draft = { id: product?.id, unit: normalizeUnit(f.unit.value), kit: kitModeValue, components: list };
+    const draft = { id: product?.id, unit: unitFromInput(f.unit.value, seed.unit), kit: kitModeValue, components: list };
     const can = buildableQty(draft, store.products);
     const cost = kitUnitCost(draft, store.products);
     const limit = limitingComponent(draft, store.products);
@@ -659,7 +660,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
   /** "4 short" next to a place that holds less than its number says. */
   function syncMinHints() {
     if (!product) return;
-    const unit = normalizeUnit(f.unit.value);
+    const unit = unitFromInput(f.unit.value, seed.unit);
     for (const [locationId, input] of minInputs) {
       const hint = minHints.get(locationId);
       if (!hint) continue;
@@ -671,7 +672,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
 
   /** The minimums map the form is stating, for the save. */
   function minimumsFromForm() {
-    const unit = normalizeUnit(f.unit.value);
+    const unit = unitFromInput(f.unit.value, seed.unit);
     const out = {};
     for (const [locationId, input] of minInputs) {
       if (input.value.trim() === '') continue;
@@ -759,7 +760,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
     photoPreview,
     el('div.grow', {},
       el('div.photo-actions', {}, photoPick, photoRemove),
-      el('p.hint', {}, 'Shrunk to 800px and kept in your own Puter drive.')
+      el('p.hint', {}, t('photo.resizeHint'))
     ),
     photoFile
   ) : null;
@@ -870,7 +871,7 @@ export function openProductForm(product = null, { onSaved, prefill = null } = {}
 
       // valueAsNumber understands everything the number input accepts
       // (including "1e2"), which string re-parsing would mangle.
-      const unit = normalizeUnit(f.unit.value);
+      const unit = unitFromInput(f.unit.value, seed.unit);
       const data = {
         name,
         sku,

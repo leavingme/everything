@@ -46,8 +46,8 @@ export function buildStocktakeRows(products, { locationId = null, category = '' 
 
 /** How a count sheet can be ordered. */
 export const STOCKTAKE_SORTS = [
-  { key: 'name', label: 'By name' },
-  { key: 'bin', label: 'By bin' },
+  { key: 'name', label: t('stocktake.sortName') },
+  { key: 'bin', label: t('stocktake.sortBin') },
 ];
 
 /**

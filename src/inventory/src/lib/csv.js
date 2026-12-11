@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * CSV parsing, column auto-detection, and serialization for product
  * import/export. No dependencies; tolerant of the messy files spreadsheet
@@ -417,7 +418,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
     const line = row.line ?? (i + firstLine);
     const name = cell(row, 'name');
     if (!name) {
-      errors.push({ line, message: 'Missing product name; row skipped' });
+      errors.push({ line, message: t("csv.missingName") });
       return;
     }
     // An empty unit cell means "the file doesn't say", which leaves a
@@ -477,8 +478,8 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
         errors.push({
           line,
           message: measured
-            ? `Unreadable quantity "${qtyRaw}"; not imported`
-            : `Unreadable quantity "${qtyRaw}" for a counted product; not imported`,
+            ? t("csv.invalidQuantity", { value: qtyRaw })
+            : t("csv.invalidCountedQuantity", { value: qtyRaw }),
         });
       } else draft.quantity = q;
     }
@@ -492,7 +493,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
         draft.bins = undefined;
         errors.push({
           line,
-          message: `Unreadable bin breakdown "${binsRaw}"; using the Bin column`,
+          message: t("csv.invalidBins", { value: binsRaw }),
         });
       } else draft.bins = list;
     }
@@ -508,8 +509,8 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
         errors.push({
           line,
           message: list.length
-            ? `Unreadable parts in stock breakdown "${stockRaw}"; using the Quantity column`
-            : `Unreadable stock breakdown "${stockRaw}"; using the Quantity column`,
+            ? t("csv.partialStock", { value: stockRaw })
+            : t("csv.invalidStock", { value: stockRaw }),
         });
       } else {
         draft.stock = list;
@@ -527,7 +528,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
         const qty = parseQty(raw, { decimals: measured });
         if (!Number.isFinite(qty)) {
           invalid = true;
-          errors.push({ line, message: `Unreadable quantity for ${name}: "${raw}"`, blocking: true });
+          errors.push({ line, message: t("csv.invalidWarehouseQuantity", { name: name, value: raw }), blocking: true });
         } else stock.push({ name, qty });
       }
       // Blank warehouse cells are unspecified. An explicit zero clears
@@ -541,7 +542,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
     const packRaw = cell(row, 'packSize');
     if (packRaw) {
       const s = parseQty(packRaw, { decimals: measured });
-      if (Number.isNaN(s)) errors.push({ line, message: `Unreadable pack size "${packRaw}"; ignored` });
+      if (Number.isNaN(s)) errors.push({ line, message: t("csv.invalidPackSize", { value: packRaw }) });
       else draft.packSize = s;
     }
     const costRaw = cell(row, 'cost');
@@ -549,7 +550,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
       const c = parseMoney(costRaw);
       if (Number.isNaN(c) || c < 0) {
         draft.cost = undefined;
-        errors.push({ line, message: `Unreadable cost "${costRaw}"; not imported` });
+        errors.push({ line, message: t("csv.invalidCost", { value: costRaw }) });
       } else draft.cost = c;
     }
     const priceRaw = cell(row, 'price');
@@ -558,7 +559,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
       if (!Number.isNaN(p) && p >= 0) draft.price = p;
       else {
         draft.price = undefined;
-        errors.push({ line, message: `Unreadable price "${priceRaw}"; not imported` });
+        errors.push({ line, message: t("csv.invalidPrice", { value: priceRaw }) });
       }
     }
     const lowRaw = cell(row, 'lowStock');
@@ -567,7 +568,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
       if (!Number.isNaN(l)) draft.lowStock = l;
       else {
         draft.lowStock = undefined;
-        errors.push({ line, message: `Unreadable low-stock threshold "${lowRaw}"; not imported` });
+        errors.push({ line, message: t("csv.invalidLowStock", { value: lowRaw }) });
       }
     }
     const reorderRaw = cell(row, 'reorderQty');
@@ -576,20 +577,20 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
       if (!Number.isNaN(r)) draft.reorderQty = r;
       else {
         draft.reorderQty = undefined;
-        errors.push({ line, message: `Unreadable reorder quantity "${reorderRaw}"; not imported` });
+        errors.push({ line, message: t("csv.invalidReorderQuantity", { value: reorderRaw }) });
       }
     }
     const leadRaw = cell(row, 'supplierLeadTime');
     if (leadRaw) {
       const days = parseQty(leadRaw);
       if (!Number.isNaN(days)) draft.supplierLeadTime = days;
-      else errors.push({ line, message: `Unreadable supplier lead time "${leadRaw}"; ignored` });
+      else errors.push({ line, message: t("csv.invalidLeadTime", { value: leadRaw }) });
     }
     const minRaw = cell(row, 'supplierMinOrder');
     if (minRaw) {
       const min = parseMoney(minRaw);
       if (!Number.isNaN(min) && min >= 0) draft.supplierMinOrder = min;
-      else errors.push({ line, message: `Unreadable supplier minimum order "${minRaw}"; ignored` });
+      else errors.push({ line, message: t("csv.invalidMinimumOrder", { value: minRaw }) });
     }
     const archivedRaw = cell(row, 'archived');
     if (archivedRaw) {
@@ -597,7 +598,7 @@ export function rowsToDrafts(rows, mapping, { firstLine = 1, unitOf = null, ware
       if (typeof a === 'boolean') draft.archived = a;
       else {
         draft.archived = undefined;
-        errors.push({ line, message: `Unreadable archived value "${archivedRaw}"; left as it was` });
+        errors.push({ line, message: t("csv.invalidArchiveStatus", { value: archivedRaw }) });
       }
     }
 

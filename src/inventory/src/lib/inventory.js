@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 /**
  * Pure inventory logic: stock status, dashboard stats, list filtering
  * and sorting, and the CSV import merge. No DOM, no Puter; unit-tested.
@@ -38,7 +39,17 @@ export function statusOf(product, products = [], defaultLow = DEFAULT_LOW_STOCK)
   return stockStatus({ ...product, quantity: availableQty(product, products) }, defaultLow);
 }
 
-export const STATUS_LABELS = { out: 'Out of stock', low: 'Low stock', ok: 'In stock', archived: 'Archived' };
+const statusMessageKeys = {
+  out: 'ui.out_of_stock',
+  low: 'ui.low_stock',
+  ok: 'products.in_stock',
+  archived: 'ui.archived',
+};
+
+export function displayStockStatus(status) {
+  const key = statusMessageKeys[status];
+  return key ? t(key) : '';
+}
 
 /**
  * Products still in play. Archived ones are kept for their details,

@@ -138,7 +138,7 @@ export function openBulkEditForm(ids, { onSaved } = {}) {
           : (categorySelect.value === NEW ? newCategory.value.trim() : categorySelect.value);
         if (categorySelect.value === NEW && !value) { newCategory.focus(); return; }
         patch.category = value;
-        changes.push(`category ${value ? `→ ${value}` : 'cleared'}`);
+        changes.push(value ? t('bulkform.categoryChanged', { value }) : t('bulkform.categoryCleared'));
       }
       if (locationSelect.value !== KEEP) {
         patch.locationId = locationSelect.value === NONE ? null : locationSelect.value;
