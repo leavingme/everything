@@ -124,29 +124,35 @@ On iOS and Android, open the workbench app and scan a product barcode, cancel an
 retry, then scan consecutive items in stocktake. Manual entry and keyboard-mode
 scanners are available in the scan dialog.
 
-### Automatic production releases on jp-node
+### Production releases from GitHub Actions
 
-The systemd timer checks GitHub every minute after the previous check finishes.
-Pushes to `codex/inventory-zh-cn` are eligible for production. The job fetches the
-branch into a separate bare repository, runs the full test suite and build with
-Node.js 24, and checks the new container before switching Caddy. The job checks
-the public site and restores the prior routes if that check fails. Consecutive
-pushes can be included in the same release.
+Every branch containing `.github/workflows/deploy-inventory.yml` can publish to
+the same production site on push. GitHub Actions queues these releases, and
+jp-node fetches the pushed commit from the branch in this repository. If a later
+push has already replaced that branch head, the job skips the superseded commit.
+Existing branches without the workflow need to merge or cherry-pick it.
 
-Install or update the reviewed runner from this directory on jp-node:
+The `inventory-production` GitHub environment makes the deployment key available
+to branch workflows. The dedicated jp-node SSH account accepts a commit and
+branch and can only start the Inventory release service. The service tests
+and builds with Node.js 24, checks startup against a disposable database,
+then checks production and restores the previous Caddy routes if the public
+checks fail.
+
+After updating the release scripts, install the reviewed copies on jp-node:
 
 ```sh
 sudo install -D -m 0755 deploy/release-inventory.sh /usr/local/libexec/hengtai-inventory/release-inventory.sh
-sudo install -m 0644 deploy/hengtai-inventory-release.{service,timer} /etc/systemd/system/
+sudo install -D -m 0755 deploy/trigger-release.sh /usr/local/libexec/hengtai-inventory/trigger-release.sh
+sudo install -m 0644 deploy/hengtai-inventory-release.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now hengtai-inventory-release.timer
 ```
 
-Use `journalctl -u hengtai-inventory-release.service` to inspect a release. Build
-logs and Caddy snapshots live under `~/hengtai-inventory-releases/<commit>`.
-For a manual rollback, stop the timer and wait for any release in progress.
-Start the previous container, restore the saved Caddyfile contents in place,
-and reload Caddy. Resume the timer after a corrective change reaches the branch.
+Use GitHub Actions for triggers and `journalctl -u hengtai-inventory-release.service`
+for release details. Build logs and Caddy snapshots live under
+`~/hengtai-inventory-releases/<commit>`. Before a manual rollback, pause the
+workflow and wait for any release in progress. Start the previous container,
+restore the saved Caddyfile contents in place, then reload Caddy.
 
 ### Migrate existing employee access
 

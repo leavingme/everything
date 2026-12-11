@@ -5,13 +5,17 @@ export GIT_TERMINAL_PROMPT=0
 
 origin=https://inventory.hengtai.shop
 remote=https://github.com/leavingme/everything.git
-branch=refs/heads/codex/inventory-zh-cn
 image=node:24.14.1-bookworm-slim
 pilot=$HOME/hengtai-puter-pilot
 releases=$HOME/hengtai-inventory-releases
 mirror=$releases/source.git
 caddyfile=$pilot/caddy/Caddyfile
 network=hengtai-puter-pilot_default
+request=/var/lib/hengtai-inventory-trigger/requests/current
+
+read -r requested_commit branch extra < "$request"
+[[ $requested_commit =~ ^[0-9a-f]{40}$ && -z $extra ]]
+git check-ref-format "refs/heads/$branch"
 
 mkdir -p "$releases"
 exec 9>"$releases/.release.lock"
@@ -22,18 +26,17 @@ previous=$(sed -nE 's/^[[:space:]]*reverse_proxy inventory-feishu-prod-([0-9a-f]
 grep -Fq "root * /srv/apps/inventory-public/inventory-feishu-$previous" "$caddyfile"
 
 if [[ ! -d $mirror ]]; then git init --bare "$mirror"; fi
-git -C "$mirror" fetch --no-tags "$remote" "$branch"
+git -C "$mirror" fetch --no-tags "$remote" "+refs/heads/$branch:refs/remotes/github/$branch"
 commit=$(git -C "$mirror" rev-parse 'FETCH_HEAD^{commit}')
+if [[ $requested_commit != "$commit" ]]; then
+  printf 'Push %s was superseded on %s by %s\n' "$requested_commit" "$branch" "$commit"
+  exit 0
+fi
 version=${commit:0:8}
 if [[ $version == "$previous" ]]; then
   printf 'Inventory already serves %s\n' "$version"
   exit 0
 fi
-if ! git -C "$mirror" merge-base --is-ancestor "$previous" "$commit"; then
-  printf 'Refusing to deploy %s over %s without fast-forward ancestry\n' "$version" "$previous" >&2
-  exit 1
-fi
-
 release=$releases/$version
 app=$release/src/inventory
 static=$pilot/apps/inventory-public/inventory-feishu-$version
@@ -46,7 +49,7 @@ docker=(sudo -n docker)
 mkdir -p "$release/rollback"
 git -C "$mirror" archive "$commit" src/inventory | tar -xf - -C "$release"
 printf '%s\n' "$commit" > "$release/commit"
-printf 'Building Inventory %s (currently %s)\n' "$version" "$previous"
+printf 'Building Inventory %s from %s (currently %s)\n' "$version" "$branch" "$previous"
 if ! "${docker[@]}" run --rm --user "$(id -u):$(id -g)" --cap-drop ALL \
   -e npm_config_cache=/tmp/npm -v "$app:/app" -w /app "$image" \
   sh -ec 'npm ci --no-audit --no-fund && npm test -- --maxWorkers=2 --testTimeout=20000 && npm run build' \
@@ -66,6 +69,43 @@ sed -e "s/$old_service:5175/$service:5175/" \
     -e "s|/srv/apps/inventory-public/inventory-feishu-$previous|/srv/apps/inventory-public/inventory-feishu-$version|" \
     "$backup" > "$candidate"
 "${docker[@]}" exec -i puter-caddy caddy validate --config /dev/stdin --adapter caddyfile < "$candidate"
+
+check_api() {
+  "${docker[@]}" exec -i "$1" node --input-type=module <<'NODE'
+import { setTimeout } from 'node:timers/promises';
+const root = 'http://127.0.0.1:5175/api/feishu/';
+for (let attempt = 0; attempt < 15; attempt++) {
+  try {
+    const config = await fetch(root + 'config', { signal: AbortSignal.timeout(1000) });
+    if (config.ok && (await config.json()).appId) {
+      const scan = await fetch(root + 'scan-config', {
+        method: 'POST', headers: { Origin: process.env.INVENTORY_ORIGIN },
+        signal: AbortSignal.timeout(1000),
+      });
+      if (scan.status === 401) process.exit(0);
+    }
+  } catch {}
+  await setTimeout(1000);
+}
+throw new Error('Inventory API did not pass its readiness check');
+NODE
+}
+
+# Exercise candidate startup before giving it access to the live inventory database.
+preflight=inventory-preflight-$version
+preflight_id=''
+stop_preflight() {
+  if [[ -n $preflight_id ]]; then "${docker[@]}" rm -f "$preflight_id" >/dev/null; fi
+}
+trap stop_preflight EXIT
+preflight_id=$("${docker[@]}" run -d --rm --name "$preflight" --network none --cap-drop ALL \
+  -w /app -v "$app:/app:ro" -e INVENTORY_SHARED_DB=/tmp/inventory.sqlite \
+  -e INVENTORY_ORIGIN=https://inventory.example -e INVENTORY_FEISHU_APP_ID=cli_preflight \
+  -e INVENTORY_FEISHU_TENANT=preflight -e INVENTORY_FEISHU_APP_SECRET=preflight \
+  "$image" node server/start.js)
+check_api "$preflight_id"
+stop_preflight
+trap - EXIT
 
 env_file=$(mktemp "$release/.container-env.XXXXXX")
 started=0
@@ -104,24 +144,7 @@ fi
   "$image" node server/start.js >/dev/null
 started=1
 
-"${docker[@]}" exec -i "$service" node --input-type=module <<'NODE'
-import { setTimeout } from 'node:timers/promises';
-const root = 'http://127.0.0.1:5175/api/feishu/';
-for (let attempt = 0; attempt < 15; attempt++) {
-  try {
-    const config = await fetch(root + 'config', { signal: AbortSignal.timeout(1000) });
-    if (config.ok && (await config.json()).appId) {
-      const scan = await fetch(root + 'scan-config', {
-        method: 'POST', headers: { Origin: process.env.INVENTORY_ORIGIN },
-        signal: AbortSignal.timeout(1000),
-      });
-      if (scan.status === 401) process.exit(0);
-    }
-  } catch {}
-  await setTimeout(1000);
-}
-throw new Error('Inventory API did not pass its readiness check');
-NODE
+check_api "$service"
 
 cmp "$caddyfile" "$backup"
 switched=1

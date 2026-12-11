@@ -1,5 +1,5 @@
 [Unit]
-Description=Build and publish the Hengtai Inventory production branch
+Description=Build and publish a GitHub push to Hengtai Inventory
 After=network-online.target docker.service
 Wants=network-online.target
 

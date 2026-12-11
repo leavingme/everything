@@ -1,0 +1,42 @@
+name: Deploy Hengtai Inventory
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions: {}
+
+concurrency:
+  group: hengtai-inventory-production
+  queue: max
+
+jobs:
+  deploy:
+    if: github.repository == 'leavingme/everything' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: inventory-production
+    steps:
+      - name: Build and release on jp-node
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
+          DEPLOY_HOST: ${{ vars.INVENTORY_DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.INVENTORY_DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KEY: ${{ secrets.INVENTORY_DEPLOY_SSH_KEY }}
+        run: |
+          : "${DEPLOY_HOST:?Missing deployment host}"
+          : "${DEPLOY_KNOWN_HOSTS:?Missing pinned SSH host key}"
+          : "${DEPLOY_KEY:?Missing deployment credential}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset DEPLOY_KEY
+          ssh -nT -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=20 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -i "$ssh_dir/key" "inventory-release@$DEPLOY_HOST" "$RELEASE_COMMIT $RELEASE_BRANCH"
