@@ -95,15 +95,19 @@ NODE
 preflight=inventory-preflight-$version
 preflight_id=''
 stop_preflight() {
-  if [[ -n $preflight_id ]]; then "${docker[@]}" rm -f "$preflight_id" >/dev/null; fi
+  if [[ -n $preflight_id ]]; then "${docker[@]}" rm -f "$preflight_id" >/dev/null || true; fi
 }
 trap stop_preflight EXIT
-preflight_id=$("${docker[@]}" run -d --rm --name "$preflight" --network none --cap-drop ALL \
+preflight_id=$("${docker[@]}" run -d --name "$preflight" --network none --cap-drop ALL \
+  --user "$(id -u):$(id -g)" \
   -w /app -v "$app:/app:ro" -e INVENTORY_SHARED_DB=/tmp/inventory.sqlite \
   -e INVENTORY_ORIGIN=https://inventory.example -e INVENTORY_FEISHU_APP_ID=cli_preflight \
   -e INVENTORY_FEISHU_TENANT=preflight -e INVENTORY_FEISHU_APP_SECRET=preflight \
   "$image" node server/start.js)
-check_api "$preflight_id"
+if ! check_api "$preflight_id"; then
+  "${docker[@]}" logs --tail 30 "$preflight_id" >&2 || true
+  exit 1
+fi
 stop_preflight
 trap - EXIT
 
