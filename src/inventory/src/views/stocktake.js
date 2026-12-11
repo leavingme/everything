@@ -6,7 +6,7 @@ import { language, t } from '../i18n/index.js';
  * so a count survives a lunch break, a reload, or a dead battery.
  */
 
-import { el, clear, CODE_FIELD } from '../ui/dom.js';
+import { el, clear, append, CODE_FIELD } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../lib/store.js';
 import {
@@ -149,7 +149,7 @@ export function stocktakeView() {
       }
     };
 
-    root.append(pastCounts());
+    append(root, [pastCounts()]);
 
     refreshStart = syncPreview;
     syncPreview();

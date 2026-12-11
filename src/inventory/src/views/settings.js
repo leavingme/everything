@@ -422,7 +422,7 @@ function renderInto(root) {
   }
 
   const displayName = store.user?.displayName || t("auth.employee");
-  root.append(
+  append(root, [
     el('h2.section-title', {}, t("ui.account")),
     el('div.settings-list', {},
       el('div.settings-row.row-stacks', {},
@@ -437,7 +437,7 @@ function renderInto(root) {
     !sharedInventory && el('p.small.muted', { style: { margin: '18px 4px' } },
       t("ui.inventory_stores_everything_in_your_own_puter_account_powered_by"),
       el('a', { href: 'https://developer.puter.com', target: '_blank', rel: 'noopener' }, 'Puter'), '.')
-  );
+  ]);
 }
 
 function settingsButton(ic, title, sub, onclick, { danger = false } = {}) {

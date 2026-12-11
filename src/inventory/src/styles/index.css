@@ -5,3 +5,16 @@
 @import "./print.css";
 
 @import "./landing.css";
+
+@media (pointer: coarse) {
+  /* Keep scrolling in both directions, including inside independent scroll areas. */
+  html, body, .sidebar, .table-wrap, .modal-panel, .palette-list,
+  .import-review, .import-errors, .lp-nav-links {
+    touch-action: pan-x pan-y;
+  }
+
+  /* iOS can zoom when an editable control uses a font smaller than 16px. */
+  .input, .textarea, .select, .toolbar .select {
+    font-size: 16px;
+  }
+}

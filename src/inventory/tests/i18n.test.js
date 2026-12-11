@@ -97,6 +97,7 @@ it('renders core inventory flows in both languages with the same resulting inven
 
     const count = stocktakeView();
     expect(count.textContent).toContain(chinese ? '开始盘点' : 'Start counting');
+    expect(count.textContent).not.toContain('null');
     count.destroy?.();
     await store.startStocktake({ locationId: warehouse.id });
     await store.setStocktakeCount(product.id, 6);
