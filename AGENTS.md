@@ -4,7 +4,7 @@
 
 ## 开发工作区
 
-- 在本机的 `~/workspace/hengtai-everything` 开发，使用 `codex/inventory-zh-cn` 分支。Inventory 源码位于 `src/inventory`。
+- 在本机的 `~/workspace/hengtai-everything` 开发，使用 `main` 主干。Inventory 源码位于 `src/inventory`。
 - 开始前运行 `git status --short --branch`，确认分支与现有改动。在本机修改和验证，通过 GitHub 同步源码。
 - 简体中文和共享库存功能在同一分支维护。`codex/inventory-shared` 是本次合并的来源分支。
 - `~/hengtai-puter-pilot` 是生产部署目录。发布前核对构建提交、目标版本、验证范围和回滚方案。生产部署、数据迁移、提交或推送须有对应的用户指令。
