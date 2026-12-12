@@ -114,6 +114,10 @@ The browser callback is `/api/feishu/callback`. The Feishu redirect allowlist al
 needs the exact workbench page URL that calls the H5 SDK. Callback query strings
 and credentials should stay out of proxy logs.
 
+On first sign-in, the server verifies the Feishu tenant and creates an inventory
+employee binding with a stable audit identity. Existing bindings retain their
+audit identities, and disabled employees remain blocked.
+
 Use a separate database for staging.
 
 On mobile, the Feishu workbench uses the native scanner for product barcodes and

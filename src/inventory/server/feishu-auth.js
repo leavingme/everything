@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 const prefix = '/api/feishu/';
@@ -138,6 +138,10 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, f
   const callbackUrl = origin + prefix + 'callback';
   const db = openDatabase(database);
   const employee = db.prepare('SELECT actor_id FROM inventory_employee WHERE tenant = ? AND open_id = ? AND enabled = 1');
+  const provisionEmployee = db.prepare(`
+    INSERT INTO inventory_employee (tenant, open_id, actor_id, enabled) VALUES (?, ?, ?, 1)
+    ON CONFLICT (tenant, open_id) DO NOTHING
+  `);
   const deleteSession = db.prepare('DELETE FROM inventory_session WHERE token_hash = ?');
   const expireSessions = db.prepare('DELETE FROM inventory_session WHERE expires_at <= ?');
   const insertSession = db.prepare('INSERT INTO inventory_session VALUES (?, ?, ?, ?, ?)');
@@ -258,13 +262,22 @@ export function createFeishuAuth({ database, tenant, appId, appSecret, origin, f
     if (user?.tenant_key !== tenant || typeof user.open_id !== 'string' || !openIdPattern.test(user.open_id)) {
       throw failure(403, 'inventory_account_not_allowed');
     }
-    const binding = employee.get(tenant, user.open_id);
-    if (!binding) throw failure(403, 'inventory_account_not_allowed');
     const name = typeof user.name === 'string' ? user.name.trim().slice(0, 100) : '';
     const token = seed();
-    revoke(req);
-    expireSessions.run(now());
-    insertSession.run(digest(token), tenant, user.open_id, name || binding.actor_id, now() + sessionLifetime);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      provisionEmployee.run(tenant, user.open_id, randomUUID());
+      const binding = employee.get(tenant, user.open_id);
+      if (!binding) throw failure(403, 'inventory_account_not_allowed');
+      const issuedAt = now();
+      revoke(req);
+      expireSessions.run(issuedAt);
+      insertSession.run(digest(token), tenant, user.open_id, name || binding.actor_id, issuedAt + sessionLifetime);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
     setCookie(res, sessionCookie, token, sessionLifetime);
   }
 

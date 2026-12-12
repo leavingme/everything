@@ -24,7 +24,8 @@ beforeEach(async () => {
     ['alice', { tenant_key: tenant, open_id: 'ou_alice', name: 'Alice' }],
     ['safari', { tenant_key: tenant, open_id: 'ou_alice', name: 'Alice' }],
     ['external', { tenant_key: 'external', open_id: 'ou_alice' }],
-    ['ungranted', { tenant_key: tenant, open_id: 'ou_ungranted' }],
+    ['first', { tenant_key: tenant, open_id: 'ou_new', name: 'New employee' }],
+    ['repeat', { tenant_key: tenant, open_id: 'ou_new', name: 'New employee' }],
   ]);
   const used = new Set();
   provider = vi.fn(async (url, options) => {
@@ -107,10 +108,28 @@ it('logs in inside Feishu and audits stock writes using the imported historical 
   expect((await send(api + '/session', { cookie })).status).toBe(401);
 });
 
-it('rejects external tenants, ungranted employees and cross-origin login', async () => {
+it('provisions one audit identity when a verified employee first signs in', async () => {
+  const responses = await Promise.all([exchange('first'), exchange('repeat')]);
+  for (const response of responses) {
+    expect(response.status).toBe(204);
+    const cookie = getCookie(response, '__Host-inventory-session');
+    expect((await send(api + '/session', { cookie })).status).toBe(200);
+  }
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    expect(db.prepare('SELECT actor_id FROM inventory_employee WHERE tenant = ? AND open_id = ? AND enabled = 1').all(tenant, 'ou_new')).toEqual([
+      { actor_id: expect.any(String) },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+it('rejects external tenants, disabled employees and cross-origin login', async () => {
   expect((await exchange('alice', { from: 'https://external.example' })).status).toBe(403);
   expect(provider).not.toHaveBeenCalled();
-  for (const code of ['external', 'ungranted']) {
+  importEmployees({ database, tenant, employees: [{ ...companyEmployee, enabled: false }] });
+  for (const code of ['external', 'alice']) {
     const response = await exchange(code);
     expect(response.status).toBe(403);
     expect(response.headers.getSetCookie()).toEqual([]);
